@@ -14,10 +14,15 @@ import Reversi.UseCase (Presenter(..))
 import qualified Reversi.UseCase as UseCase
 
 -- | Category of a command response.
-data Status = Ok | BadRequest | Conflict deriving (Eq, Show)
+data Status = Ok -- ^ Command completed.
+  | BadRequest -- ^ The command or setting was invalid.
+  | Conflict -- ^ The game session is no longer available.
+  deriving (Eq, Show)
 
 -- | Status and compact JSON response body.
-data Reply = Reply { replyStatus :: !Status, replyBody :: !LBS.ByteString }
+data Reply = Reply { replyStatus :: !Status -- ^ HTTP outcome category.
+  , replyBody :: !LBS.ByteString -- ^ Compact JSON response bytes.
+  }
   deriving (Eq, Show)
 
 -- | Executes one form command and returns the resulting game.
@@ -50,13 +55,16 @@ execute picker form lost game
           Left _ -> (Reply BadRequest (outputUnknown webPresenter), game)
           Right (body, next) -> (Reply Ok body, next)
 
+-- | Provides the eitherToMaybe operation.
 eitherToMaybe :: Either a b -> Maybe b
 eitherToMaybe (Left _) = Nothing
 eitherToMaybe (Right value) = Just value
 
+-- | Provides the atoi operation.
 atoi :: Maybe Text -> Int
 atoi = maybe 0 parseSigned
 
+-- | Provides the parseSigned operation.
 parseSigned :: T.Text -> Int
 parseSigned text = case T.uncons text of
   Nothing -> 0
@@ -64,6 +72,7 @@ parseSigned text = case T.uncons text of
   Just ('-', digits) -> parseDigits True digits
   Just _ -> parseDigits False text
 
+-- | Provides the parseDigits operation.
 parseDigits :: Bool -> T.Text -> Int
 parseDigits negative digits
   | T.null digits = 0

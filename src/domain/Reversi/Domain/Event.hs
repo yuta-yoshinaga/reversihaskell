@@ -8,7 +8,7 @@ import Reversi.Domain.Setting (Level)
 
 -- | One page drawing or status event.
 data Event
-  = DrawSingle !Point !(Maybe Color) !Mark !Int
+  = DrawSingle !Point !(Maybe Color) !Mark !Int -- ^ Updates one square and its capture hint.
   -- | Displays the current color message.
   | CurColMsg !Text
   -- | Displays the current stone count message.

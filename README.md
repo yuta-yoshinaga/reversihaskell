@@ -12,10 +12,11 @@
 
 ## できること
 
-- CPU との対戦と、1 台での二人対戦
+- CPU との対戦（弱い・普通・やや強い・強い、先手か後手を選択）と、1 台での二人対戦
 - 6×6 から 16×16 までの盤
 - 置ける場所と、裏返せる石の数の表示
 - 待った、棋譜の表示、対局の再開
+- 直前に置かれた石の印と、CPU の強さごとの戦績（待ったを使わず、最後まで打った対局だけを数えます）
 - ゲーム速度、終了アニメーション、色とテーマの変更
 - キーボードでの操作
 
@@ -79,6 +80,16 @@ docker run --rm -p 8080:8080 reversihaskell
 同じリバーシを、ほかの言語でも作っています。
 
 [Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Swift](https://github.com/yuta-yoshinaga/reversiswift) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig) ／ [Kotlin](https://github.com/yuta-yoshinaga/reversikotlin) ／ [Elixir](https://github.com/yuta-yoshinaga/reversielixir)
+
+黒、白、青、赤の 4 色で遊ぶ版もあります。
+
+[4 色の Java](https://github.com/yuta-yoshinaga/reversi4colorjava) ／ [4 色の PHP](https://github.com/yuta-yoshinaga/reversi4colorphp)
+
+PC に入れて遊ぶアプリもあります。
+
+2 色: [Electron（Windows・Mac・Linux）](https://github.com/yuta-yoshinaga/electron_reversi) ／ [WPF（Windows）](https://github.com/yuta-yoshinaga/reversiwpf) ／ [Windows Forms（Windows）](https://github.com/yuta-yoshinaga/reversiform)
+
+4 色: [Electron（Windows・Mac・Linux）](https://github.com/yuta-yoshinaga/electron_reversi4color) ／ [WPF（Windows）](https://github.com/yuta-yoshinaga/reversi4colorwpf) ／ [Windows Forms（Windows）](https://github.com/yuta-yoshinaga/reversi4colorform)
 
 どの版も、共通の画面を使っています。
 

@@ -162,33 +162,40 @@ checkEdge b c p = any check matchingCases
                then not enemy
                else scan (scanRow + dy) (scanCol + dx) ownNext enemyNext dy dx
 
+-- | Provides the get operation.
 get :: UArray Int Word8 -> Board -> Point -> Maybe Word8
 get array b p = (array !) <$> at b p
 
+-- | Provides the at operation.
 at :: Board -> Point -> Maybe Int
 at b (Point row col)
   | row >= 0 && col >= 0 && row < boardSize b && col < boardSize b =
       Just (row * boardSize b + col)
   | otherwise = Nothing
 
+-- | Provides the decode operation.
 decode :: Word8 -> Maybe Color
 decode 1 = Just Black
 decode 2 = Just White
 decode _ = Nothing
 
+-- | Provides the decodeMark operation.
 decodeMark :: Word8 -> Mark
 decodeMark 1 = Legal
 decodeMark 2 = Best
 decodeMark _ = NoMark
 
+-- | Provides the marks operation.
 marks :: Board -> Color -> UArray Int Word8
 marks b Black = marksB b
 marks b White = marksW b
 
+-- | Provides the counts operation.
 counts :: Board -> Color -> UArray Int Word8
 counts b Black = countsB b
 counts b White = countsW b
 
+-- | Provides the captured operation.
 captured :: Board -> Color -> Point -> [Int]
 captured b color (Point row col) = concatMap ray directions
   where
@@ -202,6 +209,7 @@ captured b color (Point row col) = concatMap ray directions
       | cells b ! (r * n + c) == fromIntegral (colorNumber color) && not (null run) = run
       | otherwise = []
 
+-- | Provides the recalc operation.
 recalc :: Int -> UArray Int Word8 -> UArray Int Word8 -> Board
 recalc n board previous = moveCount `seq` Board n board previous marksBlack marksWhite
   countsBlack countsWhite movesBlack movesWhite blackStones whiteStones
@@ -229,6 +237,7 @@ recalc n board previous = moveCount `seq` Board n board previous marksBlack mark
 
 -- | Counts the stones that a move would turn over, without building lists: undo
 -- and the game cookie replay whole games, so this runs for every square and move.
+-- | Provides the countCaptured operation.
 countCaptured :: Int -> UArray Int Word8 -> Int -> Int -> Int
 countCaptured n board own i =
   ray (-1) (-1) + ray (-1) 0 + ray (-1) 1 + ray 0 (-1)
@@ -249,5 +258,6 @@ countCaptured n board own i =
           where
             value = fromIntegral (board ! (r * n + c))
 
+-- | Provides the showText operation.
 showText :: Int -> Text
 showText = T.pack . show

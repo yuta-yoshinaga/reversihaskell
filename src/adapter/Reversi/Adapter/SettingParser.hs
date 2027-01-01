@@ -25,6 +25,7 @@ parseSetting source
         Left problem -> Left (Text.pack problem)
         Right result -> Right result
 
+-- | Provides the settingValue operation.
 settingValue :: Value -> Parser Setting
 settingValue = withObject "Setting" $ \object -> do
   modeValue <- enumField "Mode" modeNumberField (modeNumber (mode defaultSetting)) object
@@ -44,18 +45,21 @@ settingValue = withObject "Setting" $ \object -> do
     (boolValue endValue) menuValue sizeValue intervalValue blackValue whiteValue
     backgroundValue borderValue)
 
+-- | Provides the enumField operation.
 enumField :: String -> (Int -> Maybe a) -> Int -> Object -> Parser a
 enumField name decode fallback object = do
   number <- maybe (pure fallback) (\value -> parseJSON value >>= bounded name)
     (KeyMap.lookup (Key.fromString name) object)
   maybe (fail (name ++ " has an unsupported value")) pure (decode number)
 
+-- | Provides the integerField operation.
 integerField :: String -> Int -> Object -> Parser Int
 integerField name fallback object = do
   -- Whole numbers may use decimal or exponent notation, unlike in Go.
   maybe (pure fallback) (\value -> parseJSON value >>= bounded name)
     (KeyMap.lookup (Key.fromString name) object)
 
+-- | Provides the int64Field operation.
 int64Field :: String -> Int64 -> Object -> Parser Int64
 int64Field name fallback object = maybe (pure fallback) (\value -> do
   scientific <- parseJSON value
@@ -64,31 +68,39 @@ int64Field name fallback object = maybe (pure fallback) (\value -> do
     Nothing -> fail (name ++ " must be a bounded whole number"))
   (KeyMap.lookup (Key.fromString name) object)
 
+-- | Provides the textField operation.
 textField :: String -> Text -> Object -> Parser Text
 textField name fallback object = do
   maybe (pure fallback) parseJSON (KeyMap.lookup (Key.fromString name) object)
 
+-- | Provides the bounded operation.
 bounded :: String -> Scientific -> Parser Int
 bounded name value = case toBoundedInteger value :: Maybe Int32 of
   Just number -> pure (fromIntegral number)
   Nothing -> fail (name ++ " must be a bounded whole number")
 
+-- | Provides the modeNumberField operation.
 modeNumberField :: Int -> Maybe Mode
 modeNumberField = modeFromNumber
 
+-- | Provides the levelNumberField operation.
 levelNumberField :: Int -> Maybe Level
 levelNumberField = levelFromNumber
 
+-- | Provides the speedNumberField operation.
 speedNumberField :: Int -> Maybe Speed
 speedNumberField = speedFromNumber
 
+-- | Provides the colorNumberField operation.
 colorNumberField :: Int -> Maybe Color
 colorNumberField = colorFromNumber
 
+-- | Provides the boolNumberField operation.
 boolNumberField :: Int -> Maybe Int
 boolNumberField 0 = Just 0
 boolNumberField 1 = Just 1
 boolNumberField _ = Nothing
 
+-- | Provides the boolValue operation.
 boolValue :: Int -> Bool
 boolValue = (== 1)

@@ -18,7 +18,9 @@ import Reversi.Domain.Setting (Mode(..), Setting(..), defaultSetting, validate,
   endDrawInterval, playCpuInterval, playDrawInterval)
 
 -- | One stone that was placed.
-data Move = Move { moveColor :: !Color, movePoint :: !Point } deriving (Eq, Show)
+data Move = Move { moveColor :: !Color -- ^ Color that placed the stone.
+  , movePoint :: !Point -- ^ Location of the placed stone.
+  } deriving (Eq, Show)
 
 -- | A game with its current board, move history, and pending events.
 data Game = Game
@@ -124,34 +126,41 @@ undo game = case keepCount game of
 takeEvents :: Game -> ([Event], Game)
 takeEvents game = (reverse (gameEvents game), game { gameEvents = [] })
 
+-- | Provides the empty operation.
 empty :: Setting -> Game
 empty proposed = case newBoard (size proposed) of
   Right board -> Game board proposed Black [] [] False False
   Left _ -> Game (mustBoard 8) proposed Black [] [] False False
 
+-- | Provides the mustBoard operation.
 mustBoard :: Int -> Board
 mustBoard n = case newBoard n of
   Right board -> board
   Left _ -> mustBoard 8
 
+-- | Provides the pointAt operation.
 pointAt :: Board -> Int -> Int -> Maybe Point
 pointAt board row column
   | row < 0 || column < 0 || row >= boardSize board || column >= boardSize board = Nothing
   | otherwise = Just (Point row column)
 
+-- | Provides the safeChoice operation.
 safeChoice :: Int -> [Point] -> Point
 safeChoice selected options = case drop selected options of
   point : _ -> point
   [] -> Point 0 0
 
+-- | Provides the place operation.
 place :: Color -> Point -> Game -> Game
 place color point game = case Board.play (gameBoard game) color point of
   Just board -> game { gameBoard = board, gameMoves = gameMoves game ++ [Move color point] }
   Nothing -> game
 
+-- | Provides the appendEvent operation.
 appendEvent :: Event -> Game -> Game
 appendEvent event game = game { gameEvents = event : gameEvents game }
 
+-- | Provides the playLegal operation.
 playLegal :: Monad m => Picker m -> Point -> Game -> m Game
 playLegal picker point original = do
   let placed = place (gameTurn original) point original
@@ -176,6 +185,7 @@ playLegal picker point original = do
               marked = if assist (gameSetting changedTurn) then drawAll True changedTurn else changedTurn
           pure (appendEvent (Wait 0) (drawChanges marked))
 
+-- | Provides the playCpu operation.
 playCpu :: Monad m => Picker m -> Int -> Color -> Game -> m Game
 playCpu picker number color game = do
   answer <- choose picker (gameBoard game) (level (gameSetting game)) color (cpuBudget number)
@@ -191,9 +201,11 @@ playCpu picker number color game = do
           then playCpu picker (number + 1) color (showPass (gameTurn drawn) drawn)
           else pure drawn
 
+-- | Provides the isOver operation.
 isOver :: Game -> Bool
 isOver game = null (legalMoves (gameBoard game) Black) && null (legalMoves (gameBoard game) White)
 
+-- | Provides the keepCount operation.
 keepCount :: Game -> Maybe Int
 keepCount game
   | gameEnded game = Nothing
@@ -202,26 +214,32 @@ keepCount game
       [] -> Nothing
       indices -> Just (last indices)
 
+-- | Provides the hasUndo operation.
 hasUndo :: Game -> Bool
 hasUndo = maybe False (const True) . keepCount
 
+-- | Provides the moveText operation.
 moveText :: Game -> Text
 moveText = T.intercalate " " . map formatMove . gameMoves
 
+-- | Provides the formatMove operation.
 formatMove :: Move -> Text
 formatMove move = T.pack (show (colorNumber (moveColor move)))
   <> T.singleton (toEnum (fromEnum 'a' + x (movePoint move)))
   <> T.pack (show (y (movePoint move) + 1))
 
+-- | Provides the points operation.
 points :: Board -> [Point]
 points board = [Point row column | row <- [0 .. boardSize board - 1],
   column <- [0 .. boardSize board - 1]]
 
+-- | Provides the draw operation.
 draw :: Point -> Game -> Game
 draw point game = appendEvent (DrawSingle point (stone (gameBoard game) point)
   (mark (gameBoard game) (gameTurn game) point)
   (maybe 0 id (captureCount (gameBoard game) (gameTurn game) point))) game
 
+-- | Provides the drawAll operation.
 drawAll :: Bool -> Game -> Game
 drawAll withMarks game = foldl' drawPoint game (points (gameBoard game))
   where
@@ -229,13 +247,16 @@ drawAll withMarks game = foldl' drawPoint game (points (gameBoard game))
       | withMarks = draw point current
       | otherwise = appendEvent (DrawSingle point (stone (gameBoard current) point) NoMark 0) current
 
+-- | Provides the drawGame operation.
 drawGame :: Bool -> Game -> Game
 drawGame withMarks game = showTurnAndScore (showMoves (showLastMove (drawAll withMarks
   (drawAll True game))))
 
+-- | Provides the showMove operation.
 showMove :: Point -> Game -> Game
 showMove point game = drawChanges (showLastMove (draw point game))
 
+-- | Provides the drawChanges operation.
 drawChanges :: Game -> Game
 drawChanges game = showTurnAndScore (foldl' changed game (points (gameBoard game)))
   where
@@ -244,6 +265,7 @@ drawChanges game = showTurnAndScore (foldl' changed game (points (gameBoard game
           draw point (appendEvent (Wait (playDrawInterval (gameSetting current))) current)
       | otherwise = current
 
+-- | Provides the showTurnAndScore operation.
 showTurnAndScore :: Game -> Game
 showTurnAndScore game = appendEvent (CurStsMsg (score game))
   (appendEvent (CurColMsg message) game)
@@ -253,23 +275,28 @@ showTurnAndScore game = appendEvent (CurStsMsg (score game))
       TwoPlayers -> "プレイヤー" <> number <> "の番です "
     number = T.pack (show (colorNumber (gameTurn game)))
 
+-- | Provides the score operation.
 score :: Game -> Text
 score game = "プレイヤー1 = " <> T.pack (show (stoneCount (gameBoard game) Black))
   <> " プレイヤー2 = " <> T.pack (show (stoneCount (gameBoard game) White))
 
+-- | Provides the showLastMove operation.
 showLastMove :: Game -> Game
 showLastMove game = appendEvent (LastMove lastPoint) game
   where
     lastPoint = if gameEnded game && endAnim (gameSetting game) then Nothing
       else movePoint <$> lastMaybe (gameMoves game)
 
+-- | Provides the lastMaybe operation.
 lastMaybe :: [a] -> Maybe a
 lastMaybe [] = Nothing
 lastMaybe (value : rest) = Just (foldl' (\_ next -> next) value rest)
 
+-- | Provides the showMoves operation.
 showMoves :: Game -> Game
 showMoves game = appendEvent (Moves (moveText game) (hasUndo game)) game
 
+-- | Provides the showPass operation.
 showPass :: Color -> Game -> Game
 showPass color game = appendEvent (ViewMsgDlg "" message) game
   where
@@ -278,6 +305,7 @@ showPass color game = appendEvent (ViewMsgDlg "" message) game
       Cpu -> "CPUはパスです。"
       TwoPlayers -> "プレイヤー" <> T.pack (show (colorNumber color)) <> "はパスです。"
 
+-- | Provides the endGame operation.
 endGame :: Game -> Game
 endGame original = finalState
   where
@@ -287,6 +315,7 @@ endGame original = finalState
     afterResult = showResult (appendEvent (Wait 0) prepared)
     finalState = if animated then showTurnAndScore afterResult else afterResult
 
+-- | Provides the animateEnd operation.
 animateEnd :: Game -> Game
 animateEnd game = animatePairs black white allPoints lastIndex prepared
   where
@@ -299,6 +328,7 @@ animateEnd game = animatePairs black white allPoints lastIndex prepared
     allPoints = points (gameBoard game)
     lastIndex = boardSize (gameBoard game) - 1
 
+-- | Provides the animatePairs operation.
 animatePairs :: Int -> Int -> [Point] -> Int -> Game -> Game
 animatePairs 0 0 _ _ game = game
 animatePairs black white (point : rest) lastIndex game =
@@ -310,11 +340,13 @@ animatePairs black white (point : rest) lastIndex game =
   in animatePairs (max 0 (black - 1)) (max 0 (white - 1)) rest lastIndex next
 animatePairs _ _ [] _ game = game
 
+-- | Provides the replaceStone operation.
 replaceStone :: Maybe Color -> Point -> Game -> Game
 replaceStone color point game = case Board.setForcibly (gameBoard game) color point of
   Just board -> game { gameBoard = board }
   Nothing -> game
 
+-- | Provides the showResult operation.
 showResult :: Game -> Game
 showResult game = appendEvent (ViewMsgDlg "ゲーム終了" (score game <> "\n" <> resultText))
   (appendEvent (GameResult winner recordPlayer recordLevel) game)
@@ -334,6 +366,7 @@ showResult game = appendEvent (ViewMsgDlg "ゲーム終了" (score game <> "\n" 
     recordPlayer = if isCpu && not (gameUndone game) then Just (gameTurn game) else Nothing
     recordLevel = if isCpu && not (gameUndone game) then Just (level (gameSetting game)) else Nothing
 
+-- | Provides the replayPoints operation.
 replayPoints :: Board -> [Move] -> Color -> Int -> [Point]
   -> Either Text (Board, [Move], Color)
 replayPoints board history turn _ [] = Right (board, history, nextTurn board turn)
@@ -344,6 +377,7 @@ replayPoints board history turn index (point : rest) =
     Just changed -> replayPoints changed (history ++ [Move active point]) (opponent active)
       (index + 1) rest
 
+-- | Provides the nextTurn operation.
 nextTurn :: Board -> Color -> Color
 nextTurn board turn
   | null (legalMoves board turn) = opponent turn

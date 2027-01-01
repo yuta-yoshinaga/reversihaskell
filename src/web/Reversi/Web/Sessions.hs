@@ -55,9 +55,11 @@ now = Time <$> getMonotonicTimeNSec
 secondsAfter :: Time -> Word64 -> Time
 secondsAfter (Time value) seconds = Time (value + seconds * 1000000000)
 
+-- | Provides the expired operation.
 expired :: Time -> Time -> Bool
 expired (Time current) (Time used) = current >= used && current - used >= 86400000000000
 
+-- | Provides the removeOldest operation.
 removeOldest :: Map ByteString (a, Time) -> Map ByteString (a, Time)
 removeOldest entries = case M.foldlWithKey' choose Nothing entries of
   Just (key, _) -> M.delete key entries

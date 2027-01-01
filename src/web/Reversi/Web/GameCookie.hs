@@ -85,6 +85,7 @@ decodeGame input
         value x | x <= '9' = ord x - ord '0'
                 | otherwise = ord x - ord 'a' + 10
 
+-- | Provides the base36 operation.
 base36 :: Int -> Char
 base36 value = case drop value "0123456789abcdefghijklmnopqrstuvwxyz" of
   character:_ -> character

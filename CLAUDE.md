@@ -34,7 +34,7 @@ Changing `reversihaskell.cabal` makes Docker rebuild the dependency layer of the
 
 ## Shared hooks
 
-The files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards, at the commit in `scripts/shared-hooks.conf`. CI fails when a copy differs. Change them in repo-standards, then run `scripts/shared-hooks.sh sync <SHA>` here with a commit of its `develop`. Run `scripts/hooks-test.sh` after changing `.claude/` or `.agents/`.
+The files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards, at the commit in `scripts/shared-hooks.conf`. CI fails when a copy differs. Change them in repo-standards, then run `scripts/shared-hooks.sh sync <SHA>` here with a commit of its `main`. Run `scripts/hooks-test.sh` after changing `.claude/` or `.agents/`.
 
 ## Testing
 
@@ -50,6 +50,8 @@ Run the relevant Cabal test suite after changing its code. The full suite comman
 ## Git workflow
 
 `develop` is the default branch and the target for pull requests. A push to `master` deploys production and creates a GitHub Release. Pushes, pull requests, and merges require an explicit instruction in the current session.
+
+The API Docs workflow builds Haddock for each public library with `scripts/api-docs.sh` and publishes it at https://yuta-yoshinaga.github.io/reversihaskell/. The `land-pr` skill checks PR CI and review comments; `mutation-proof` checks a focused Haskell test against a temporary source mutation; `vacuous-test-hunter` reviews tests for missed behavior.
 
 The Verify Deploy workflow checks production after pushes to `master` and daily. Render deploys `master` using the root Dockerfile. The service is `reversihaskell`, its health check is `/`, and its Build Filter is `Dockerfile, .dockerignore, reversihaskell.cabal, cabal.project, cabal.project.freeze, src/**, app/**, public/**`. Render reads `render.yaml` from `develop`. When adding a file used by the image, add it to this list and to Render's Build Filter. When changing Render's Build Filter, update `scripts/verify-deploy.sh` to keep its site file list in sync.
 
