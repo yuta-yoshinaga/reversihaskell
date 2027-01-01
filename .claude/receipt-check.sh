@@ -4,9 +4,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 image=haskell:9.12.4-slim-bookworm
+version=${image#haskell:}
+version=${version%%-*}
 ghc_ok=false
 if command -v ghc >/dev/null 2>&1 && command -v cabal >/dev/null 2>&1; then
-  [[ $(ghc --numeric-version) == 9.12.4 ]] && ghc_ok=true
+  [[ $(ghc --numeric-version) == "$version" ]] && ghc_ok=true
 fi
 if [[ $ghc_ok != true && -z ${IN_HASKELL_IMAGE:-} ]]; then
   # Not .cache/cabal: a store and its settings fit only the machine that made them.
