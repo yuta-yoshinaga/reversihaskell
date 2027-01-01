@@ -113,8 +113,13 @@ jobs:
       - name: Prepare the Haskell server
         run: |
           chmod +x .bin/server
+          # The setup of reversigo builds its Go server over ours.
+          printf 'module.exports = () => {};\n' > global-setup.js
+          cp .bin/server "$RUNNER_TEMP/server"
           if ! ldconfig -p | grep -q 'libgmp.so.10'; then
             sudo apt-get update
             sudo apt-get install -y libgmp10
           fi
       - run: npm test
+      - name: Check that the tests ran our server
+        run: cmp .bin/server "$RUNNER_TEMP/server"
