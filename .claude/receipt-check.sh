@@ -9,12 +9,22 @@ if command -v ghc >/dev/null 2>&1 && command -v cabal >/dev/null 2>&1; then
   [[ $(ghc --numeric-version) == 9.12.4 ]] && ghc_ok=true
 fi
 if [[ $ghc_ok != true && -z ${IN_HASKELL_IMAGE:-} ]]; then
-  mkdir -p .cache/cabal
+  # Not .cache/cabal: a store and its settings fit only the machine that made them.
+  mkdir -p .cache/cabal-docker
   exec docker run --rm --init --user "$(id -u):$(id -g)" \
-    -e IN_HASKELL_IMAGE=1 -e CABAL_DIR=/src/.cache/cabal \
+    -e IN_HASKELL_IMAGE=1 -e HOME=/tmp -e CABAL_DIR=/src/.cache/cabal-docker \
     -v "$PWD:/src" -w /src "$image" .claude/receipt-check.sh "$@"
 fi
 
 builddir=dist-newstyle/check
+if [[ -n ${IN_HASKELL_IMAGE:-} ]]; then
+  builddir=dist-newstyle/check-docker
+  if [[ ! -f $CABAL_DIR/packages/hackage.haskell.org/01-index.tar ]]; then
+    cabal user-config init --force
+    # Port 80, which cabal asks by default, stalls behind some networks.
+    sed -i 's|url: http://hackage|url: https://hackage|; s|-- secure: True|secure: True|' "$CABAL_DIR/config"
+    cabal update
+  fi
+fi
 cabal build all --ghc-options=-Werror --builddir="$builddir"
 [[ ${1:-} == quick ]] || cabal test all --ghc-options=-Werror --builddir="$builddir"
