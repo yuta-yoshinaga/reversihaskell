@@ -206,11 +206,8 @@ recalc n board previous = Board n board previous marksBlack marksWhite countsBla
     squareCount = n * n
     indices = [0 .. squareCount - 1]
     points = [Point (i `div` n) (i `mod` n) | i <- indices]
-    empty = listArray (0, squareCount - 1) (replicate squareCount 0)
-    temporary = Board n board previous empty empty empty empty [] [] 0 0
     countFor color = listArray (0, squareCount - 1)
-      [if board ! i == 0 then length (captured temporary color pointAt) else 0
-      | (i, pointAt) <- zip indices points]
+      [if board ! i == 0 then countCaptured n board (colorNumber color) i else 0 | i <- indices]
     countsBlack = countFor Black
     countsWhite = countFor White
     maxBlack = maximum (0 : [countsBlack ! i | i <- indices])
@@ -224,6 +221,28 @@ recalc n board previous = Board n board previous marksBlack marksWhite countsBla
     movesWhite = [pointAt | (i, pointAt) <- zip indices points, countsWhite ! i > 0]
     blackStones = length [() | i <- indices, board ! i == colorNumber Black]
     whiteStones = length [() | i <- indices, board ! i == colorNumber White]
+
+-- | Counts the stones that a move would turn over, without building lists: undo
+-- and the game cookie replay whole games, so this runs for every square and move.
+countCaptured :: Int -> UArray Int Int -> Int -> Int -> Int
+countCaptured n board own i =
+  ray (-1) (-1) + ray (-1) 0 + ray (-1) 1 + ray 0 (-1)
+    + ray 0 1 + ray 1 (-1) + ray 1 0 + ray 1 1
+  where
+    !row = i `quot` n
+    !col = i `rem` n
+    !enemy = 3 - own
+    ray :: Int -> Int -> Int
+    ray !dy !dx = walk (row + dy) (col + dx) 0
+      where
+        walk :: Int -> Int -> Int -> Int
+        walk !r !c !run
+          | r < 0 || c < 0 || r >= n || c >= n = 0
+          | value == enemy = walk (r + dy) (c + dx) (run + 1)
+          | value == own = run
+          | otherwise = 0
+          where
+            value = board ! (r * n + c)
 
 showText :: Int -> Text
 showText = T.pack . show
