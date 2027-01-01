@@ -6,6 +6,7 @@ import Control.Concurrent (MVar, QSem, getNumCapabilities, newMVar, newQSem, sig
 import Control.Concurrent.MVar (modifyMVar)
 import Control.Exception (SomeAsyncException, SomeException, bracket_, displayException,
   evaluate, fromException, throwIO, try)
+import Data.Maybe (isJust)
 import qualified Data.ByteString as B
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Lazy as LBS
@@ -26,6 +27,7 @@ import Reversi.Web.Form (parseForm)
 import Reversi.Web.GameCookie (decodeGame, encodeGame)
 import Reversi.Web.Sessions (Sessions, Time, find, insert, newSessions, now, store)
 import Reversi.Web.Version (serveVersion)
+import Network.Wai.Handler.Warp (InvalidRequest)
 import System.IO (hPutStrLn, stderr)
 
 maxBody :: Int
@@ -53,9 +55,11 @@ route assets sessions revision picker thinking request respond = do
   response <- case result of
         Left exception -> case fromException exception of
           Just asyncException -> throwIO (asyncException :: SomeAsyncException)
-          Nothing -> do
-            logException exception
-            pure (unsafeResponse exception)
+          Nothing -> case fromException exception of
+            Just invalidRequest -> throwIO (invalidRequest :: InvalidRequest)
+            Nothing -> do
+              logException exception
+              pure (unsafeResponse exception)
         Right value -> pure value
   respond (secure response)
 
@@ -84,47 +88,43 @@ frontController sessions picker thinking request
       let form = parseForm body
       currentTime <- now
       stored <- maybe (pure Nothing) (\key -> find sessions key currentTime) sid
-      outcome <- try (runCommand sessions picker thinking sid saved stored form currentTime)
-      case outcome of
-        Left (exception :: SomeException) -> case fromException exception of
-          Just asyncException -> throwIO (asyncException :: SomeAsyncException)
-          Nothing -> do
-            logException exception
-            pure (responseLBS status500 [] LBS.empty)
-        Right (reply, sessionKey, gameCookie) -> do
-          let code = case replyStatus reply of
-                Ok -> status200
-                BadRequest -> status400
-                Conflict -> status409
-              base = responseLBS code [("Content-Type", "application/json")]
-                (LBS.fromStrict (LBS.toStrict (replyBody reply)))
-          pure $ case sessionKey of
-            Nothing -> base
-            Just key -> addCookies base (setCookies isSecure key gameCookie)
+      (reply, sessionKey, gameCookie) <- runCommand sessions picker thinking sid saved
+        stored form currentTime
+      let code = case replyStatus reply of
+            Ok -> status200
+            BadRequest -> status400
+            Conflict -> status409
+          base = responseLBS code [("Content-Type", "application/json")] (replyBody reply)
+      pure $ case sessionKey of
+        Nothing -> base
+        Just key -> addCookies base (setCookies isSecure key gameCookie)
 
 runCommand :: Sessions (MVar Game) -> Picker IO -> QSem -> Maybe ByteString -> Maybe ByteString
   -> Maybe (MVar Game) -> M.Map T.Text T.Text -> Time
   -> IO (Reply, Maybe ByteString, Maybe ByteString)
-runCommand sessions picker thinking sid saved stored form currentTime = case stored of
-  Just gameVar -> do
-    (reply, gameCookie) <- modifyAndPlay gameVar False
-    case replyStatus reply of
-      Conflict -> pure (reply, Nothing, Nothing)
-      _ -> do
-        case sid of
-          Just existing -> store sessions existing gameVar currentTime
-          Nothing -> pure ()
-        pure (reply, sid, gameCookie)
-  Nothing -> do
-    let restored = saved >>= eitherToMaybe . decodeGame
-    game <- maybe (newGame picker) pure restored
-    gameVar <- newMVar game
-    (reply, gameCookie) <- modifyAndPlay gameVar (isJust sid && not (isJust restored))
-    case replyStatus reply of
-      Conflict -> pure (reply, Nothing, Nothing)
-      _ -> do
-        key <- insert sessions gameVar currentTime
-        pure (reply, Just key, gameCookie)
+runCommand sessions picker thinking sid saved stored form currentTime =
+  case stored of
+    Just gameVar -> do
+      (reply, gameCookie) <- modifyAndPlay gameVar False
+      case replyStatus reply of
+        Conflict -> pure (reply, Nothing, Nothing)
+        _ -> do
+          case sid of
+            Just existing -> store sessions existing gameVar currentTime
+            Nothing -> pure ()
+          pure (reply, sid, gameCookie)
+    Nothing -> do
+      (restored, game) <- bracket_ (waitQSem thinking) (signalQSem thinking) $ do
+        let decoded = saved >>= eitherToMaybe . decodeGame
+        fresh <- maybe (newGame picker) pure decoded
+        pure (decoded, fresh)
+      gameVar <- newMVar game
+      (reply, gameCookie) <- modifyAndPlay gameVar (isJust sid && not (isJust restored))
+      case replyStatus reply of
+        Conflict -> pure (reply, Nothing, Nothing)
+        _ -> do
+          key <- insert sessions gameVar currentTime
+          pure (reply, Just key, gameCookie)
   where
     modifyAndPlay gameVar lost = modifyMVar gameVar $ \game ->
       bracket_ (waitQSem thinking) (signalQSem thinking) $ do
@@ -137,15 +137,14 @@ runCommand sessions picker thinking sid saved stored form currentTime = case sto
         pure (updated, (reply, cookie))
 
 limitedBody :: Request -> IO ByteString
-limitedBody request = go B.empty
+limitedBody request = collect 0 []
   where
-    go accumulated
-      | B.length accumulated > maxBody = pure B.empty
-      | otherwise = do
-          chunk <- getRequestBodyChunk request
-          if B.null chunk then pure accumulated
-          else if B.length accumulated + B.length chunk > maxBody then pure B.empty
-          else go (accumulated <> chunk)
+    collect size chunks = do
+      chunk <- getRequestBodyChunk request
+      if B.null chunk then pure (B.concat (reverse chunks))
+      else let nextSize = size + B.length chunk
+        in if nextSize > maxBody then pure B.empty
+           else collect nextSize (chunk : chunks)
 
 sameSite :: Request -> Bool
 sameSite request = case lookup "Sec-Fetch-Site" (requestHeaders request) of
@@ -177,10 +176,5 @@ addCookies :: Response -> [ByteString] -> Response
 addCookies response cookies = mapResponseHeaders (\headers ->
   headers ++ map ((,) "Set-Cookie") cookies) response
 
-isJust :: Maybe a -> Bool
-isJust Nothing = False
-isJust (Just _) = True
-
 eitherToMaybe :: Either a b -> Maybe b
-eitherToMaybe (Left _) = Nothing
-eitherToMaybe (Right value) = Just value
+eitherToMaybe = either (const Nothing) Just

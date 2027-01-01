@@ -10,19 +10,20 @@ import Data.Scientific (Scientific, toBoundedInteger)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TE
-import Reversi.Domain.Color (Color(..), colorNumber)
-import Reversi.Domain.Setting (Level(..), Mode(..), Setting(..), Speed(..), defaultSetting, modeNumber, levelNumber, speedNumber)
+import Reversi.Domain.Color (Color(..), colorFromNumber, colorNumber)
+import Reversi.Domain.Setting (Level(..), Mode(..), Setting(..), Speed(..), defaultSetting,
+  modeFromNumber, modeNumber, levelFromNumber, levelNumber, speedFromNumber, speedNumber)
 
 -- | Parses a JSON setting object, using defaults for absent fields.
 parseSetting :: Text -> Either Text Setting
 parseSetting source
   | source == "null" = Right defaultSetting
+  | Text.compareLength source 4096 == GT = Left "setting exceeds 4096 characters"
   | otherwise = case eitherDecodeStrict' (TE.encodeUtf8 source) of
       Left problem -> Left (Text.pack problem)
       Right value -> case parseEither settingValue value of
         Left problem -> Left (Text.pack problem)
         Right result -> Right result
-  where
 
 settingValue :: Value -> Parser Setting
 settingValue = withObject "Setting" $ \object -> do
@@ -51,7 +52,7 @@ enumField name decode fallback object = do
 
 integerField :: String -> Int -> Object -> Parser Int
 integerField name fallback object = do
-  -- Aeson normalizes numeric spelling, so 1.0 is an integral Scientific value here.
+  -- Whole numbers may use decimal or exponent notation, unlike in Go.
   maybe (pure fallback) (\value -> parseJSON value >>= bounded name)
     (KeyMap.lookup (Key.fromString name) object)
 
@@ -73,27 +74,16 @@ bounded name value = case toBoundedInteger value :: Maybe Int32 of
   Nothing -> fail (name ++ " must be a bounded whole number")
 
 modeNumberField :: Int -> Maybe Mode
-modeNumberField 0 = Just Cpu
-modeNumberField 1 = Just TwoPlayers
-modeNumberField _ = Nothing
+modeNumberField = modeFromNumber
 
 levelNumberField :: Int -> Maybe Level
-levelNumberField 0 = Just Weak
-levelNumberField 1 = Just Normal
-levelNumberField 2 = Just Strong
-levelNumberField 3 = Just FairlyStrong
-levelNumberField _ = Nothing
+levelNumberField = levelFromNumber
 
 speedNumberField :: Int -> Maybe Speed
-speedNumberField 0 = Just Fast
-speedNumberField 1 = Just SpeedNormal
-speedNumberField 2 = Just Slow
-speedNumberField _ = Nothing
+speedNumberField = speedFromNumber
 
 colorNumberField :: Int -> Maybe Color
-colorNumberField 1 = Just Black
-colorNumberField 2 = Just White
-colorNumberField _ = Nothing
+colorNumberField = colorFromNumber
 
 boolNumberField :: Int -> Maybe Int
 boolNumberField 0 = Just 0

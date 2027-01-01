@@ -9,13 +9,19 @@ import qualified Data.ByteString as B
 import qualified Data.ByteString.Char8 as B8
 import qualified Data.ByteString.Lazy as LBS
 import Data.String (fromString)
+import qualified Network.Socket as Socket
+import qualified Network.Socket.ByteString as SocketBytes
+import qualified Network.Wai.Handler.Warp
 import Network.HTTP.Types (methodHead, methodPost, statusCode)
-import Network.Wai (Application, defaultRequest, requestHeaders, requestMethod, rawPathInfo)
+import Network.Wai (Application, defaultRequest, requestHeaders, requestMethod,
+  rawPathInfo, responseStatus, setRequestBodyChunks)
+import Network.Wai.Internal (ResponseReceived(..))
 import Network.Wai.Test (SRequest(..), SResponse(..), runSession, srequest)
 import Reversi.Domain.Game (newGame)
 import Reversi.Domain.Picker (Picker(..))
 import Reversi.Web.Application (application, applicationWith)
 import Reversi.Web.Sessions (insert, newSessions, now)
+import Reversi.Web.Server (serverSettings)
 import System.Timeout (timeout)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
@@ -35,6 +41,37 @@ tests = testGroup "router"
       empty <- send app methodPost "/FrontController" [] LBS.empty
       statusCode (simpleStatus oversized) @?= 200
       simpleBody oversized @?= simpleBody empty
+  , testCase "body limit includes exactly one MiB" $ do
+      app <- freshApp
+      exact <- send app methodPost "/FrontController" []
+        (LBS.fromStrict (B.replicate 1048576 120))
+      oversized <- send app methodPost "/FrontController" []
+        (LBS.fromStrict (B.replicate 1048577 120))
+      empty <- send app methodPost "/FrontController" [] LBS.empty
+      simpleBody exact @?= simpleBody empty
+      simpleBody oversized @?= simpleBody empty
+  , testCase "two hundred thousand one-byte chunks finish within five seconds" $ do
+      app <- freshApp
+      chunks <- newIORef (replicate 200000 "x" ++ [""])
+      let nextChunk = atomicModifyIORef' chunks $ \remaining -> case remaining of
+            [] -> ([], "")
+            chunk : rest -> (rest, chunk)
+          request = setRequestBodyChunks nextChunk
+            defaultRequest { requestMethod = methodPost, rawPathInfo = "/FrontController" }
+      result <- timeout 5000000 $ do
+        status <- newEmptyMVar
+        _ <- app request (\response -> putMVar status (statusCode (responseStatus response))
+          >> pure ResponseReceived)
+        takeMVar status
+      assertBool "chunked request completes within five seconds" (result == Just 200)
+  , testCase "Warp rejects malformed requests with safe 4xx responses" $ do
+      app <- freshApp
+      Network.Wai.Handler.Warp.testWithApplicationSettings (serverSettings 0) (pure app) $
+        \port -> do
+          badLength <- rawRequest port
+            "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: abc\r\nConnection: close\r\n\r\n"
+          noHost <- rawRequest port "GET / HTTP/1.1\r\nConnection: close\r\n\r\n"
+          mapM_ checkClientError [badLength, noHost]
   , testCase "HEAD version response has no body" $ do
       app <- freshApp
       reply <- send app methodHead "/version" [] LBS.empty
@@ -123,3 +160,26 @@ moveList body = case B.breakSubstring marker (LBS.toStrict body) of
   _ -> B.empty
   where
     marker = "\"Function\":\"Moves\",\"Param1\":\""
+
+rawRequest :: Int -> B.ByteString -> IO B.ByteString
+rawRequest port bytes = do
+  socket <- Socket.socket Socket.AF_INET Socket.Stream Socket.defaultProtocol
+  Socket.connect socket (Socket.SockAddrInet (fromIntegral port)
+    (Socket.tupleToHostAddress (127, 0, 0, 1)))
+  SocketBytes.sendAll socket bytes
+  result <- receive socket []
+  Socket.close socket
+  pure (B.concat (reverse result))
+  where
+    receive socket chunks = do
+      chunk <- SocketBytes.recv socket 4096
+      if B.null chunk then pure chunks else receive socket (chunk : chunks)
+
+checkClientError :: B.ByteString -> IO ()
+checkClientError response = do
+  let statusLine = B8.takeWhile (/= '\r') response
+  assertBool "response status is 4xx" (any (`B.isPrefixOf` statusLine) ["HTTP/1.0 4", "HTTP/1.1 4"])
+  assertBool "content type header is present"
+    ("X-Content-Type-Options: nosniff" `B.isInfixOf` response)
+  assertBool "referrer header is present"
+    ("Referrer-Policy: same-origin" `B.isInfixOf` response)

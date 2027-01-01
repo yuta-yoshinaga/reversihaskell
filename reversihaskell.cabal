@@ -81,17 +81,14 @@ library web
       Reversi.Web.Version
   build-depends:
       base
-    , array
     , base16-bytestring ^>=1.0
     , bytestring
     , containers
     , cryptohash-sha256 ^>=0.11
-    , deepseq ^>=1.5
     , directory ^>=1.3
     , entropy ^>=0.4
     , filepath ^>=1.5
     , http-types ^>=0.12
-    , random ^>=1.3
     , text
     , unix ^>=2.8
     , wai ^>=3.2
@@ -110,8 +107,8 @@ executable server
     , random ^>=1.3
     , reversihaskell:web
     , reversihaskell:domain
-  -- -A is per processor, and a host can have many: keep a small server under 512 MB.
-  ghc-options: -threaded -rtsopts "-with-rtsopts=-N -A2m -qg"
+  -- A container's CPU limit is not seen by the runtime.
+  ghc-options: -threaded -rtsopts "-with-rtsopts=-maxN4 -A2m -qg"
 
 common tasty-suite
   import: common-settings
@@ -142,8 +139,10 @@ test-suite web-test
       directory
     , filepath
     , http-types
+    , network
     , wai
     , wai-extra ^>=3.1
+    , warp ^>=3.5
     , reversihaskell:web
     , reversihaskell:domain
 

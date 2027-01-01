@@ -52,7 +52,7 @@ docker run --rm -p 8080:8080 reversihaskell
 | `src/web/` | HTTP ルート、Cookie、セッション、静的ファイル |
 | `public/` | 画面（HTML、CSS、JavaScript） |
 
-ドメインは副作用を持ちません。対局は不変の値として扱います。乱数の選択は `Picker m` から受け取り、探索では `ST` 内の unboxed mutable array を使います。HTTP には warp/wai、設定の読み込みには aeson を使います。同時に CPU が考える対局数はプロセッサ数までです。
+ドメインは副作用を持ちません。対局は不変の値として扱います。乱数の選択は `Picker m` から受け取り、探索では `ST` 内の unboxed mutable array を使います。HTTP には warp/wai、設定の読み込みには aeson を使います。同時に CPU が考える対局数はプロセッサ数まで（最大 4）です。
 
 `public/` は reversigo v2.0.0 の複製です。`index.html` の 2 行が異なります。`scripts/shared-page.sh check` で確認できます。画面を直すときは reversigo 側を直してください。
 
@@ -64,9 +64,11 @@ docker run --rm -p 8080:8080 reversihaskell
 - 形式 1 の Cookie は読み込みません
 - `/version` は `RENDER_GIT_COMMIT` の値を返します
 - `para` の名前は大文字と小文字を区別し、`null` の値を受け付けません
+- `para` は 4,096 文字までです
+- 整数は `1.0` のような表記でも受け付けます
 - 要求本文の上限は 1 MiB です。操作はフォーム本文だけから読み取ります
 - `/` が受け付けるのは GET と HEAD だけです
-- 進まない接続は 60 秒後に閉じます。停止時は最長 5 秒待ちます
+- 進まない接続は 180 秒後に閉じます。停止時は最長 5 秒待ちます
 
 ## ほかの言語の版
 

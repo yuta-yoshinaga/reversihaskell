@@ -3,6 +3,7 @@ module Reversi.Web.Form (parseForm) where
 
 import qualified Data.ByteString as B
 import Data.ByteString (ByteString)
+import Data.Word (Word8)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
@@ -20,14 +21,20 @@ parseForm input = foldl add M.empty (filter (not . B.null) (B.split 38 input))
       in M.insertWith (\_ old -> old) name (decode value) values
 
 decode :: ByteString -> Text
-decode = TE.decodeUtf8With TEE.lenientDecode . B.pack . go . B.unpack
+decode input = TE.decodeUtf8With TEE.lenientDecode output
   where
-    go [] = []
-    go (43 : rest) = 32 : go rest
-    go (37 : a : b : rest) = case (hex a, hex b) of
-      (Just x, Just y) -> (x * 16 + y) : go rest
-      _ -> 37 : go (a : b : rest)
-    go (byte : rest) = byte : go rest
+    (output, _) = B.unfoldrN (B.length input) next 0
+    next index
+      | index >= B.length input = Nothing
+      | byte == 43 = Just (32, index + 1)
+      | byte == 37 && index + 2 < B.length input = case
+          (hex (B.index input (index + 1)), hex (B.index input (index + 2))) of
+            (Just x, Just y) -> Just (x * 16 + y, index + 3)
+            _ -> Just (37, index + 1)
+      | otherwise = Just (byte, index + 1)
+      where
+        byte = B.index input index
+    hex :: Word8 -> Maybe Word8
     hex byte
       | byte >= 48 && byte <= 57 = Just (byte - 48)
       | byte >= 65 && byte <= 70 = Just (byte - 55)

@@ -3,6 +3,7 @@ module Reversi.Web.Sessions
   (Sessions, Time, newSessions, find, insert, store, now, secondsAfter) where
 
 import Data.ByteString (ByteString)
+import qualified Data.ByteString as B
 import Data.IORef
 import qualified Data.Map.Strict as M
 import Data.Map.Strict (Map)
@@ -24,9 +25,10 @@ newSessions = Sessions <$> newIORef M.empty
 -- | Reads a live session and refreshes its last-use time.
 find :: Sessions a -> ByteString -> Time -> IO (Maybe a)
 find (Sessions ref) key time = atomicModifyIORef' ref $ \entries ->
-  let live = M.filter (not . expired time . snd) entries
-  in case M.lookup key live of
-    Just (value, _) -> (M.insert key (value, time) live, Just value)
+  let ownedKey = B.copy key
+      live = M.filter (not . expired time . snd) entries
+  in case M.lookup ownedKey live of
+    Just (value, _) -> (M.insert ownedKey (value, time) live, Just value)
     Nothing -> (live, Nothing)
 
 -- | Creates a random 32-byte identifier and stores its value.
@@ -40,9 +42,10 @@ insert sessions value time = do
 store :: Sessions a -> ByteString -> a -> Time -> IO ()
 store (Sessions ref) key value time = atomicModifyIORef' ref $ \entries ->
   value `seq` (let live = M.filter (not . expired time . snd) entries
-                   room = if M.size live >= 10000 && M.notMember key live
+                   ownedKey = B.copy key
+                   room = if M.size live >= 10000 && M.notMember ownedKey live
                      then removeOldest live else live
-               in (M.insert key (value, time) room, ()))
+               in (M.insert ownedKey (value, time) room, ()))
 
 -- | Reads the current monotonic time.
 now :: IO Time

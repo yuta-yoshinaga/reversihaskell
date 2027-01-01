@@ -19,6 +19,7 @@ module Reversi.Domain.Board
   ) where
 
 import Data.Array.Unboxed (UArray, (!), (//), listArray)
+import Data.Word (Word8)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Reversi.Domain.Color (Color(..), colorNumber, opponent)
@@ -39,12 +40,12 @@ data Mark
 -- | Cached immutable board state.
 data Board = Board
   { boardSize :: !Int -- ^ Number of squares along each side.
-  , cells :: !(UArray Int Int) -- ^ Row-major cells with zero empty, one black, and two white.
-  , old :: !(UArray Int Int)
-  , marksB :: !(UArray Int Int)
-  , marksW :: !(UArray Int Int)
-  , countsB :: !(UArray Int Int)
-  , countsW :: !(UArray Int Int)
+  , cells :: !(UArray Int Word8) -- ^ Row-major cells with zero empty, one black, and two white.
+  , old :: !(UArray Int Word8)
+  , marksB :: !(UArray Int Word8)
+  , marksW :: !(UArray Int Word8)
+  , countsB :: !(UArray Int Word8)
+  , countsW :: !(UArray Int Word8)
   , movesB :: ![Point]
   , movesW :: ![Point]
   , stonesB :: !Int
@@ -79,7 +80,7 @@ mark b c p = maybe NoMark decodeMark (get (marks b c) b p)
 
 -- | Reads the cached number of captured stones, or Nothing outside the board.
 captureCount :: Board -> Color -> Point -> Maybe Int
-captureCount b c p = get (counts b c) b p
+captureCount b c p = fromIntegral <$> get (counts b c) b p
 
 -- | Lists cached legal moves in row-major order.
 legalMoves :: Board -> Color -> [Point]
@@ -95,7 +96,8 @@ stoneCount b White = stonesW b
 play :: Board -> Color -> Point -> Maybe Board
 play b c p = case at b p of
   Just i | mark b c p /= NoMark ->
-    let changed = cells b // ((i, colorNumber c) : [(j, colorNumber c) | j <- captured b c p])
+    let color = fromIntegral (colorNumber c)
+        changed = cells b // ((i, color) : [(j, color) | j <- captured b c p])
     in Just (recalc (boardSize b) changed (cells b))
   _ -> Nothing
 
@@ -103,7 +105,8 @@ play b c p = case at b p of
 setForcibly :: Board -> Maybe Color -> Point -> Maybe Board
 setForcibly b c p = case at b p of
   Nothing -> Nothing
-  Just i -> Just b { cells = cells b // [(i, maybe 0 colorNumber c)], old = cells b }
+  Just i -> Just b
+    { cells = cells b // [(i, maybe 0 (fromIntegral . colorNumber) c)], old = cells b }
 
 -- | Returns the corner proximity tier for an edge square.
 edgeTier :: Board -> Point -> Maybe Int
@@ -153,13 +156,13 @@ checkEdge b c p = any check matchingCases
       | scanRow < 0 || scanCol < 0 || scanRow >= n || scanCol >= n = own && not enemy
       | otherwise =
           let value = cells b ! (scanRow * n + scanCol)
-              ownNext = own || value == colorNumber c
-              enemyNext = enemy || (own && value /= 0 && value /= colorNumber c)
+              ownNext = own || value == fromIntegral (colorNumber c)
+              enemyNext = enemy || (own && value /= 0 && value /= fromIntegral (colorNumber c))
           in if value == 0 && own
                then not enemy
                else scan (scanRow + dy) (scanCol + dx) ownNext enemyNext dy dx
 
-get :: UArray Int Int -> Board -> Point -> Maybe Int
+get :: UArray Int Word8 -> Board -> Point -> Maybe Word8
 get array b p = (array !) <$> at b p
 
 at :: Board -> Point -> Maybe Int
@@ -168,21 +171,21 @@ at b (Point row col)
       Just (row * boardSize b + col)
   | otherwise = Nothing
 
-decode :: Int -> Maybe Color
+decode :: Word8 -> Maybe Color
 decode 1 = Just Black
 decode 2 = Just White
 decode _ = Nothing
 
-decodeMark :: Int -> Mark
+decodeMark :: Word8 -> Mark
 decodeMark 1 = Legal
 decodeMark 2 = Best
 decodeMark _ = NoMark
 
-marks :: Board -> Color -> UArray Int Int
+marks :: Board -> Color -> UArray Int Word8
 marks b Black = marksB b
 marks b White = marksW b
 
-counts :: Board -> Color -> UArray Int Int
+counts :: Board -> Color -> UArray Int Word8
 counts b Black = countsB b
 counts b White = countsW b
 
@@ -194,20 +197,21 @@ captured b color (Point row col) = concatMap ray directions
     ray (dy, dx) = captureRay (row + dy) (col + dx) dy dx []
     captureRay r c dy dx run
       | r < 0 || c < 0 || r >= n || c >= n = []
-      | cells b ! (r * n + c) == colorNumber (opponent color) =
+      | cells b ! (r * n + c) == fromIntegral (colorNumber (opponent color)) =
           captureRay (r + dy) (c + dx) dy dx ((r * n + c) : run)
-      | cells b ! (r * n + c) == colorNumber color && not (null run) = run
+      | cells b ! (r * n + c) == fromIntegral (colorNumber color) && not (null run) = run
       | otherwise = []
 
-recalc :: Int -> UArray Int Int -> UArray Int Int -> Board
-recalc n board previous = Board n board previous marksBlack marksWhite countsBlack countsWhite
-  movesBlack movesWhite blackStones whiteStones
+recalc :: Int -> UArray Int Word8 -> UArray Int Word8 -> Board
+recalc n board previous = moveCount `seq` Board n board previous marksBlack marksWhite
+  countsBlack countsWhite movesBlack movesWhite blackStones whiteStones
   where
     squareCount = n * n
     indices = [0 .. squareCount - 1]
     points = [Point (i `div` n) (i `mod` n) | i <- indices]
     countFor color = listArray (0, squareCount - 1)
-      [if board ! i == 0 then countCaptured n board (colorNumber color) i else 0 | i <- indices]
+      [fromIntegral (if board ! i == 0 then countCaptured n board (colorNumber color) i else 0)
+      | i <- indices]
     countsBlack = countFor Black
     countsWhite = countFor White
     maxBlack = maximum (0 : [countsBlack ! i | i <- indices])
@@ -219,12 +223,13 @@ recalc n board previous = Board n board previous marksBlack marksWhite countsBla
     marksWhite = markArray countsWhite maxWhite
     movesBlack = [pointAt | (i, pointAt) <- zip indices points, countsBlack ! i > 0]
     movesWhite = [pointAt | (i, pointAt) <- zip indices points, countsWhite ! i > 0]
-    blackStones = length [() | i <- indices, board ! i == colorNumber Black]
-    whiteStones = length [() | i <- indices, board ! i == colorNumber White]
+    moveCount = length movesBlack + length movesWhite
+    blackStones = length [() | i <- indices, board ! i == fromIntegral (colorNumber Black)]
+    whiteStones = length [() | i <- indices, board ! i == fromIntegral (colorNumber White)]
 
 -- | Counts the stones that a move would turn over, without building lists: undo
 -- and the game cookie replay whole games, so this runs for every square and move.
-countCaptured :: Int -> UArray Int Int -> Int -> Int -> Int
+countCaptured :: Int -> UArray Int Word8 -> Int -> Int -> Int
 countCaptured n board own i =
   ray (-1) (-1) + ray (-1) 0 + ray (-1) 1 + ray 0 (-1)
     + ray 0 1 + ray 1 (-1) + ray 1 0 + ray 1 1
@@ -242,7 +247,7 @@ countCaptured n board own i =
           | value == own = run
           | otherwise = 0
           where
-            value = board ! (r * n + c)
+            value = fromIntegral (board ! (r * n + c))
 
 showText :: Int -> Text
 showText = T.pack . show

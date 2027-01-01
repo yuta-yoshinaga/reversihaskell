@@ -8,7 +8,7 @@ import qualified Data.ByteString.Lazy as L
 import qualified Data.ByteString.Base16 as Hex
 import qualified Data.Map.Strict as M
 import Data.Map.Strict (Map)
-import System.Directory (doesFileExist, listDirectory)
+import System.Directory (doesFileExist, listDirectory, pathIsSymbolicLink)
 import System.FilePath ((</>), makeRelative, takeExtension, splitDirectories)
 import Network.HTTP.Types
   (status200, status304, status404, methodGet, methodHead, hCacheControl, hETag,
@@ -33,8 +33,10 @@ loadAssets root = do
       names <- listDirectory dir
       fmap concat $ mapM (\name -> do
         let path = dir </> name
-        isFile <- doesFileExist path
-        if isFile then pure [path] else walk base path) names
+        isLink <- pathIsSymbolicLink path
+        if isLink then pure [] else do
+          isFile <- doesFileExist path
+          if isFile then pure [path] else walk base path) names
     load path = do
       body <- B.readFile path
       let relative = intercalateSlash (splitDirectories (makeRelative root path))

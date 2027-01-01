@@ -44,6 +44,9 @@ parserChecks = do
      ("BackGroundColor", "{\"BackGroundColor\":false}"), ("BorderColor", "{\"BorderColor\":{}}")]
   assertBool "decimal integer value is accepted" (not (isLeft (parseSetting "{\"MasuCnt\":1.0}")))
   assertBool "large integer is rejected" (isLeft (parseSetting "{\"MasuCnt\":2147483648}"))
+  assertBool "4096 characters are accepted"
+    (not (isLeft (parseSetting ("{}" <> T.replicate 4094 " "))))
+  assertBool "4097 characters are rejected" (isLeft (parseSetting ("{}" <> T.replicate 4095 " ")))
 
 controllerChecks :: IO ()
 controllerChecks = do

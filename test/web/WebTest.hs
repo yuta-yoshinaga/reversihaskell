@@ -4,7 +4,8 @@ module WebTest (tests) where
 import Control.Exception (bracket)
 import qualified Data.ByteString as B
 import qualified Data.Map.Strict as M
-import System.Directory (createDirectory, getTemporaryDirectory, removePathForcibly)
+import qualified Data.Text.Encoding as TE
+import System.Directory (createDirectory, createFileLink, getTemporaryDirectory, removePathForcibly)
 import System.FilePath ((</>))
 import System.IO (hClose, openTempFile)
 import Network.HTTP.Types (methodGet, methodHead, statusCode, hETag)
@@ -18,7 +19,7 @@ import Reversi.Web.Assets (loadAssets, serveAsset)
 import Reversi.Web.Cookies (parseCookies, setCookies)
 import Reversi.Web.Form (parseForm)
 import Reversi.Web.GameCookie (decodeGame, encodeGame)
-import Reversi.Web.Sessions (newSessions, find, insert, now, secondsAfter)
+import Reversi.Web.Sessions (newSessions, find, insert, now, secondsAfter, store)
 import Reversi.Web.Version (serveVersion)
 
 -- | Groups all web boundary checks.
@@ -28,6 +29,13 @@ tests = testGroup "web"
       parseForm "a=one&a=two&x+y=z%20q&bad=%Q1&empty" @?=
         M.fromList [("a", "one"), ("x y", "z q"), ("bad", "%Q1"), ("empty", "")]
       parseForm "bad=%FF" @?= M.singleton "bad" "\xfffd"
+  , testCase "large form tails preserve malformed percent escapes" $ do
+      mapM_ (\suffix -> do
+        let prefix = B.replicate (999998 - B.length suffix) 97
+            form = "a=" <> prefix <> suffix
+        B.length form @?= 1000000
+        parseForm form @?= M.singleton "a" (TE.decodeUtf8 (prefix <> suffix)))
+        ["%", "%4", "%zz"]
   , testCase "cookies trim and preserve the first name" $ do
       parseCookies [" a=first; a=second", " b= two=3"] @?=
         M.fromList [("a", "first"), ("b", " two=3")]
@@ -54,6 +62,23 @@ tests = testGroup "web"
       expired <- find sessions key (secondsAfter start 259197)
       expired @?= Nothing
       B.length key @?= 64
+  , testCase "session capacity evicts least recently used and updates existing keys" $ do
+      sessions <- newSessions
+      start <- now
+      mapM_ (\n -> store sessions (sessionKey n) n (secondsAfter start (fromIntegral n)))
+        [1 .. 10000 :: Int]
+      _ <- find sessions (sessionKey 1) (secondsAfter start 10001)
+      store sessions (sessionKey 1) 1 (secondsAfter start 10002)
+      find sessions (sessionKey 2) (secondsAfter start 10002) >>= (@?= Just 2)
+      store sessions "new" 10001 (secondsAfter start 10003)
+      find sessions (sessionKey 1) (secondsAfter start 10004) >>= (@?= Just 1)
+      find sessions (sessionKey 3) (secondsAfter start 10004) >>= (@?= Nothing)
+      find sessions (sessionKey 10000) (secondsAfter start 10004) >>= (@?= Just 10000)
+  , testCase "assets skip dangling symbolic links" $ withTemp $ \root -> do
+      B.writeFile (root </> "index.html") "hello"
+      createFileLink (root </> "not-there") (root </> "dangling")
+      _ <- loadAssets root
+      pure ()
   , testCase "assets serve GET, HEAD, and conditional requests" $ withTemp $ \root -> do
       B.writeFile (root </> "index.html") "hello"
       assets <- loadAssets root
@@ -94,3 +119,6 @@ createTempDirectory parent = do
   removePathForcibly path
   createDirectory path
   pure path
+
+sessionKey :: Int -> B.ByteString
+sessionKey value = B.pack [fromIntegral (value `div` 256), fromIntegral value]

@@ -51,7 +51,7 @@ randomPicker = do
       | bound <= 0 = pure 0
       | otherwise = modifyMVar generator $ \state -> do
           let (value, next) = uniformR (0, bound - 1) state
-          pure (next, value)
+          value `seq` next `seq` pure (next, value)
 
 failWith :: String -> IO a
 failWith message = do

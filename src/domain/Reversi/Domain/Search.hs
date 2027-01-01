@@ -37,7 +37,7 @@ searchBest board color budget = do
       squares = sortBy (flip (comparing squareValue))
         [makeSquare width size y x | y <- [0 .. size - 1], x <- [0 .. size - 1]]
       bordered = [if r == 0 || c == 0 || r == width - 1 || c == width - 1 then 3
-                  else boardCells ! ((r - 1) * size + c - 1)
+                  else fromIntegral (boardCells ! ((r - 1) * size + c - 1))
                  | r <- [0 .. width - 1], c <- [0 .. width - 1]]
   cellsArray <- newListArray (0, total - 1) bordered :: ST s (STUArray s Int Int)
   squareArray <- newListArray (0, 3 * size * size - 1)
