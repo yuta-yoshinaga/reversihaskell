@@ -27,12 +27,14 @@ cases =
   , newGameHasNoPendingEvents
   , replayFailureCases
   , twoPlayerEndCase
+  , whiteCpuOpeningHandsTurnToWhite
   ]
 
 moveHistoryCase :: Case
 moveHistoryCase = do
   let initial = runIdentity (newGame firstPicker)
-      started = startedGame (runIdentity (start firstPicker defaultSetting { mode = TwoPlayers } initial))
+      started = startedGame (runIdentity (start firstPicker
+        defaultSetting { mode = TwoPlayers } initial))
       played = runIdentity (play firstPicker 2 4 started)
   equal "game" "move list and event" ([Move Black (Point 2 4)], True)
     (moves played, Moves "1e3" True `elem` fst (takeEvents played))
@@ -152,6 +154,20 @@ twoPlayerEndCase = do
       where
         other Black = White
         other White = Black
+
+whiteCpuOpeningHandsTurnToWhite :: Case
+whiteCpuOpeningHandsTurnToWhite = do
+  let proposed = defaultSetting { mode = Cpu, player = White, size = 6 }
+      initial = runIdentity (newGame firstPicker)
+      opening = startedGame (runIdentity (start firstPicker proposed initial))
+      squares = [(row, column) | row <- [0 .. 5], column <- [0 .. 5]]
+      whiteCanMove = any (isWhiteMove opening) squares
+  equal "game" "CPU opening leaves the human player to move" True whiteCanMove
+  where
+    isWhiteMove game (row, column) =
+      let next = runIdentity (play firstPicker row column game)
+      in any isWhite (moves next)
+    isWhite (Move color _) = color == White
 
 finishedMoves :: [Point]
 finishedMoves = go initial Black [] 0

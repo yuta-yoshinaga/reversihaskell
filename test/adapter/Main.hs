@@ -25,6 +25,7 @@ main :: IO ()
 main = defaultMain (testGroup "adapter"
   [ testCase "setting defaults and strict input" parserChecks
   , testCase "controller status and invalid setting" controllerChecks
+  , testCase "coordinate parsing saturates without growing integers" atoiChecks
   , testCase "all JSON string escapes" escapeChecks
   , testCase "event fields and defaults" eventChecks
   , testCase "two player transcript matches Go recording" goldenChecks
@@ -55,6 +56,20 @@ controllerChecks = do
   let unknown = execute (Picker (pure . const 0)) Map.empty False game
   let (unknownReply, _) = runIdentity unknown
   unknownReply @?= Reply Ok (outputUnknown webPresenter)
+
+atoiChecks :: IO ()
+atoiChecks = do
+  game <- initialGame
+  let reply coordinate = fst (runIdentity (execute (Picker (pure . const 0))
+        (moveText coordinate) False game))
+      maxText = T.pack (show (maxBound :: Int))
+      minText = T.pack (show (minBound :: Int))
+  reply maxText @?= reply (maxText <> "0")
+  reply minText @?= reply ("-" <> T.pack (show (negate (toInteger (minBound :: Int)))) <> "0")
+  reply (T.replicate 1000000 "9") @?= reply maxText
+  where
+    moveText coordinate = Map.fromList
+      [("func", "reversiPlay"), ("y", coordinate), ("x", "0")]
 
 escapeChecks :: IO ()
 escapeChecks = do

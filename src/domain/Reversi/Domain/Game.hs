@@ -62,12 +62,13 @@ reset :: Monad m => Picker m -> Game -> m Game
 reset picker game = do
   let cleared = empty (gameSetting game)
       initialTurn = if mode (gameSetting game) == Cpu then player (gameSetting game) else Black
+      opening = cleared { gameTurn = initialTurn }
   prepared <- if initialTurn == White
     then do
-      let options = legalMoves (gameBoard cleared) Black
+      let options = legalMoves (gameBoard opening) Black
       selected <- pick picker (length options)
-      pure (place Black (safeChoice selected options) cleared)
-    else pure cleared
+      pure (place Black (safeChoice selected options) opening)
+    else pure opening
   pure (drawGame (assist (gameSetting prepared)) prepared)
 
 -- | Plays a row and column, treating every outside coordinate as illegal.

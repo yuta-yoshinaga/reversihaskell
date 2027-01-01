@@ -1,9 +1,10 @@
 -- | Runs the web boundary tests.
 module Main (main) where
 
+import qualified RouterTest
 import qualified WebTest
-import Test.Tasty (defaultMain)
+import Test.Tasty (defaultMain, testGroup)
 
 -- | Runs every web test.
 main :: IO ()
-main = defaultMain WebTest.tests
+main = defaultMain (testGroup "web" [WebTest.tests, RouterTest.tests])

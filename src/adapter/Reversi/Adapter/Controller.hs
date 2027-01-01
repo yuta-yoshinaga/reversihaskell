@@ -4,8 +4,8 @@ module Reversi.Adapter.Controller (Status(..), Reply(..), execute) where
 import qualified Data.ByteString.Lazy as LBS
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Text (Text)
 import qualified Data.Text as T
+import Data.Text (Text)
 import Reversi.Adapter.Presenter (webPresenter)
 import Reversi.Adapter.SettingParser (parseSetting)
 import Reversi.Domain.Game (Game)
@@ -55,25 +55,33 @@ eitherToMaybe (Left _) = Nothing
 eitherToMaybe (Right value) = Just value
 
 atoi :: Maybe Text -> Int
-atoi input = case input of
+atoi = maybe 0 parseSigned
+
+parseSigned :: T.Text -> Int
+parseSigned text = case T.uncons text of
   Nothing -> 0
-  Just text -> case parseSigned text of
-    Nothing -> 0
-    Just value -> fromInteger (max (toInteger (minBound :: Int))
-      (min (toInteger (maxBound :: Int)) value))
+  Just ('+', digits) -> parseDigits False digits
+  Just ('-', digits) -> parseDigits True digits
+  Just _ -> parseDigits False text
 
-parseSigned :: Text -> Maybe Integer
-parseSigned text = case T.unpack text of
-  [] -> Nothing
-  '+' : digits -> digitsInteger False digits
-  '-' : digits -> digitsInteger True digits
-  digits -> digitsInteger False digits
-
-digitsInteger :: Bool -> String -> Maybe Integer
-digitsInteger negative digits
-  | null digits || any (\digit -> digit < '0' || digit > '9') digits = Nothing
-  | otherwise = Just (sign * foldl step 0 digits)
+parseDigits :: Bool -> T.Text -> Int
+parseDigits negative digits
+  | T.null digits = 0
+  | not valid = 0
+  | otherwise = signedValue negative magnitude
   where
-    sign = if negative then -1 else 1
-    step acc digit = acc * 10 + toInteger (fromEnum digit - fromEnum '0')
+    limit = if negative then negate (toInteger (minBound :: Int))
+      else toInteger (maxBound :: Int)
+    (valid, magnitude) = T.foldl' step (True, 0 :: Integer) digits
+    step (ok, value) digit
+      | digit < '0' || digit > '9' = (False, value)
+      | value > limit `div` 10 || (value == limit `div` 10
+          && toInteger (fromEnum digit - fromEnum '0') > limit `mod` 10) = (ok, limit)
+      | otherwise = (ok, value * 10 + toInteger (fromEnum digit - fromEnum '0'))
+    signedValue True value
+      | value >= negate (toInteger (minBound :: Int)) = minBound
+      | otherwise = negate (fromInteger value)
+    signedValue False value
+      | value >= toInteger (maxBound :: Int) = maxBound
+      | otherwise = fromInteger value
 
