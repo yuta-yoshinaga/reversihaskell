@@ -1,0 +1,6 @@
+dist-newstyle/
+.cache/
+*.tix
+*.hi
+*.o
+.DS_Store
