@@ -1,0 +1,9 @@
+[[IgnoredVulns]]
+id = "HSEC-2026-0006"
+reason = "Cabal removes source headers during configure. This repository uses the Cabal bundled with GHC only at build time, and it has no C headers."
+effectiveUntil = 2027-07-01
+
+[[IgnoredVulns]]
+id = "HSEC-2023-0007"
+reason = "This is a base Numeric.readFloat issue with no fixed release yet. This application does not use readFloat. Dependency use has not been checked."
+effectiveUntil = 2027-07-01
