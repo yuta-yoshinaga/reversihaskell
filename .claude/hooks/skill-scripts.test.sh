@@ -49,21 +49,20 @@ touch "$TMP/cabal/packages/hackage.haskell.org/01-index.tar"
 cat >"$TMP/bin/cabal" <<'CABAL'
 #!/usr/bin/env bash
 [[ $1 == haddock ]]
-component=$2
-shift 2
-for arg in "$@"; do
-  [[ $arg == --haddock-options=* ]] || continue
-  options=${arg#*=}
-  odir=${options#*--odir=}
-  odir=${odir%% *}
-  mkdir -p "$odir"
-  echo "<title>$component</title>" >"$odir/index.html"
-done
+html=$TMP_HTML/${2##*:}
+mkdir -p "$html"
+echo "<title>$2</title>" >"$html/index.html"
+echo " ${COVERAGE:-100}% (  1 /  1) in 'Module'"
+echo " 100% (  2 /  2) in 'Other'"
+printf 'Documentation created:\n%s\n' "$html"
 CABAL
 chmod +x "$TMP/bin/cabal"
-env IN_HASKELL_IMAGE=1 CABAL_DIR="$TMP/cabal" PATH="$TMP/bin:$PATH" bash "$ROOT/scripts/api-docs.sh"
+env TMP_HTML="$TMP/html" IN_HASKELL_IMAGE=1 CABAL_DIR="$TMP/cabal" PATH="$TMP/bin:$PATH" bash "$ROOT/scripts/api-docs.sh"
 [[ -s "$ROOT/_site/index.html" ]]
 for lib in domain usecase adapter web; do [[ -s "$ROOT/_site/$lib/index.html" ]]; done
 ok 'API docs build checks all four libraries and writes the root index'
+if env COVERAGE=" 75" TMP_HTML="$TMP/html" IN_HASKELL_IMAGE=1 CABAL_DIR="$TMP/cabal" PATH="$TMP/bin:$PATH" bash "$ROOT/scripts/api-docs.sh" >"$TMP/docs.log" 2>&1; then echo 'FAIL - a missing description passes'; exit 1; fi
+grep -q 'without a description' "$TMP/docs.log"
+ok 'API docs build fails when a description is missing'
 
 echo "$PASS passed, 0 failed"

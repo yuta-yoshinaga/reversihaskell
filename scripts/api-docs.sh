@@ -26,8 +26,16 @@ rm -rf _site
 mkdir -p _site
 libs=(domain usecase adapter web)
 for lib in "${libs[@]}"; do
-  cabal haddock "reversihaskell:lib:$lib" --haddock-options="--fail-on-warning --odir=_site/$lib"
-  [[ -s _site/$lib/index.html ]] || { echo "Haddock did not create _site/$lib/index.html" >&2; exit 1; }
+  out=$(cabal haddock "reversihaskell:lib:$lib" --builddir=dist-newstyle/docs --haddock-options=--fail-on-warning 2>&1) || { echo "$out" >&2; exit 1; }
+  echo "$out"
+  # Haddock only reports a missing description; it does not fail.
+  if ! grep -q '^ 100% ' <<<"$out" || grep -E '^ +[0-9]{1,2}% ' <<<"$out"; then
+    echo "api-docs: the library $lib has a module or declaration without a description" >&2; exit 1
+  fi
+  # Cabal chooses the place and prints it on the line after this one.
+  html=$(grep -A1 '^Documentation created:' <<<"$out" | tail -n 1)
+  cp -R "$html" "_site/$lib"
+  [[ -s _site/$lib/index.html ]] || { echo "Haddock did not create $html/index.html" >&2; exit 1; }
 done
 {
   echo '<!doctype html>'
