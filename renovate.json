@@ -15,6 +15,15 @@
       "groupSlug": "non-major"
     },
     {
+      "description": "The downloaded scanner checksum must be updated by hand",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["google/osv-scanner"],
+      "groupName": "checked downloads",
+      "groupSlug": "checked-downloads",
+      "automerge": false,
+      "prBodyNotes": ["Update the sha256 value in scripts/audit.sh by hand or CI will fail."]
+    },
+    {
       "description": "These run only on a production release, so no PR check tries them",
       "matchDepNames": ["mathieudutour/github-tag-action", "ncipollo/release-action"],
       "groupName": "release actions",
@@ -36,11 +45,19 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/.claude/receipt-check.sh/", "/scripts/coverage.sh/"],
+      "managerFilePatterns": ["/.claude/receipt-check.sh/", "/scripts/coverage.sh/", "/scripts/api-docs.sh/"],
       "matchStrings": ["haskell:(?<currentValue>\\d+\\.\\d+\\.\\d+-slim-bookworm)"],
       "depNameTemplate": "haskell",
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/scripts/audit.sh/"],
+      "matchStrings": ["version=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "google/osv-scanner",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }
