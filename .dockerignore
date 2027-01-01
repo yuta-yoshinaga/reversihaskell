@@ -1,0 +1,8 @@
+.git
+.agents
+.aws
+.cache
+.claude
+dist-newstyle
+test
+*.md

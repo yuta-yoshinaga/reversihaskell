@@ -1,0 +1,90 @@
+# ReversiHaskell
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、Haskell で書いたサーバーが行います。
+
+<img src="docs/images/board.png" alt="対局中の画面" width="480">
+
+## できること
+
+- CPU との対戦と、1 台での二人対戦
+- 6×6 から 16×16 までの盤
+- 置ける場所と、裏返せる石の数の表示
+- 待った、棋譜の表示、対局の再開
+- ゲーム速度、終了アニメーション、色とテーマの変更
+- キーボードでの操作
+
+設定と戦績はブラウザに保存されます。同じブラウザならページを再読み込みしても対局を続けられます。
+
+## 動かし方
+
+### Haskell で動かす
+
+GHC 9.12.4 と cabal 3.16 が必要です。libgmp と zlib の開発用ファイルも必要です。リポジトリの直下で実行します。
+
+```sh
+cabal update
+PORT=8080 cabal run exe:server
+```
+
+<http://localhost:8080/> を開きます。`public/` を読み込むため、リポジトリの直下で実行してください。 `PORT` を省略すると 80 番ポートを使います。
+
+### Docker で動かす
+
+```sh
+docker build -t reversihaskell .
+docker run --rm -p 8080:8080 reversihaskell
+```
+
+## 仕組み
+
+ブラウザは操作をサーバーに送り、サーバーは判定と CPU の手を進めて JSON を返します。対局はメモリ上のセッションに保存します。セッションは最後の利用から 24 時間で期限切れになり、最大 10,000 件まで保持します。セッションが失われたときは Cookie に保存した対局から作り直します。
+
+各層は同じパッケージ内の独立したライブラリです。依存の向きに反する参照はビルドで拒否されます。
+
+| 場所 | 役割 |
+|---|---|
+| `app/` | 起動処理と HTTP サーバーの待ち受け |
+| `src/domain/` | リバーシのルール、CPU、対局の状態 |
+| `src/usecase/` | 対局操作のユースケース |
+| `src/adapter/` | リクエストの解釈と応答の組み立て |
+| `src/web/` | HTTP ルート、Cookie、セッション、静的ファイル |
+| `public/` | 画面（HTML、CSS、JavaScript） |
+
+ドメインは副作用を持ちません。対局は不変の値として扱います。乱数の選択は `Picker m` から受け取り、探索では `ST` 内の unboxed mutable array を使います。HTTP には warp/wai、設定の読み込みには aeson を使います。同時に CPU が考える対局数はプロセッサ数までです。
+
+`public/` は reversigo v2.0.0 の複製です。`index.html` の 2 行が異なります。`scripts/shared-page.sh check` で確認できます。画面を直すときは reversigo 側を直してください。
+
+`test/golden/` には Go 版との照合用データがあります。乱数を固定して記録した 102 局、8,092 手順の応答と Cookie を、バイト単位で照合します。
+
+### Go 版との違い
+
+- セッションの保存先はファイルではなくメモリです
+- 形式 1 の Cookie は読み込みません
+- `/version` は `RENDER_GIT_COMMIT` の値を返します
+- `para` の名前は大文字と小文字を区別し、`null` の値を受け付けません
+- 要求本文の上限は 1 MiB です。操作はフォーム本文だけから読み取ります
+- `/` が受け付けるのは GET と HEAD だけです
+- 進まない接続は 60 秒後に閉じます。停止時は最長 5 秒待ちます
+
+## ほかの言語の版
+
+同じリバーシを、ほかの言語でも作っています。
+
+[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Swift](https://github.com/yuta-yoshinaga/reversiswift) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig)
+
+どの版も、共通の画面を使っています。
+
+## 開発
+
+| コマンド | 内容 |
+|---|---|
+| `cabal test all` | 全テスト |
+| `./.claude/receipt-check.sh` | ビルドと全テスト（GHC が無ければ Docker で実行） |
+| `scripts/shared-page.sh check` | 共通画面の複製を確認 |
+| `scripts/smoke-image.sh reversihaskell` | Docker イメージを確認 |
+
+## ライセンス
+
+[MIT](LICENSE)
