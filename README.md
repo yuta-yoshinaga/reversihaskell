@@ -1,8 +1,12 @@
 # ReversiHaskell
 
+[![CI](https://github.com/yuta-yoshinaga/reversihaskell/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversihaskell/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversihaskell)](https://github.com/yuta-yoshinaga/reversihaskell/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、Haskell で書いたサーバーが行います。
+
+**[遊んでみる](https://reversihaskell.onrender.com/)**（しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。サーバーが止まっても、同じブラウザなら続きから遊べます）
 
 <img src="docs/images/board.png" alt="対局中の画面" width="480">
 
@@ -84,6 +88,8 @@ docker run --rm -p 8080:8080 reversihaskell
 |---|---|
 | `cabal test all` | 全テスト |
 | `./.claude/receipt-check.sh` | ビルドと全テスト（GHC が無ければ Docker で実行） |
+| `scripts/coverage.sh` | 式カバレッジ 80% 以上を確認 |
+| `scripts/hooks-test.sh` | 共有フックの試験 |
 | `scripts/shared-page.sh check` | 共通画面の複製を確認 |
 | `scripts/smoke-image.sh reversihaskell` | Docker イメージを確認 |
 

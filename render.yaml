@@ -1,0 +1,22 @@
+# The service follows master. Render reads this file from develop.
+# buildFilter lists every file the site is built from or runs. A change to any other file does not deploy.
+services:
+  - type: web
+    name: reversihaskell
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: master
+    autoDeployTrigger: commit
+    dockerfilePath: ./Dockerfile
+    buildFilter:
+      paths:
+        - Dockerfile
+        - .dockerignore
+        - reversihaskell.cabal
+        - cabal.project
+        - cabal.project.freeze
+        - src/**
+        - app/**
+        - public/**
+    healthCheckPath: /
