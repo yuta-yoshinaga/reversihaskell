@@ -1,0 +1,43 @@
+cabal-version: 3.0
+name: reversihaskell
+version: 0.1.0.0
+license: MIT
+synopsis: Reversi domain implementation
+tested-with: ghc ==9.12.4
+build-type: Simple
+
+common common-settings
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options: -Wall -Wcompat -Werror=incomplete-patterns
+
+library domain
+  import: common-settings
+  hs-source-dirs: src/domain
+  exposed-modules:
+      Reversi.Domain
+      Reversi.Domain.Color
+      Reversi.Domain.Setting
+      Reversi.Domain.Board
+      Reversi.Domain.Event
+      Reversi.Domain.Picker
+      Reversi.Domain.Search
+      Reversi.Domain.Cpu
+      Reversi.Domain.Game
+  build-depends: base >=4.19 && <5, array, text
+  ghc-options: -O2
+
+test-suite domain-test
+  import: common-settings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/domain test/support
+  main-is: Main.hs
+  other-modules:
+      BoardTest
+      ColorTest
+      CpuTest
+      GameTest
+      SearchTest
+      SettingTest
+      Check
+  build-depends: base, array, text, reversihaskell:domain
