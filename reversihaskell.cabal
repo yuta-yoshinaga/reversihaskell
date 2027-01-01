@@ -41,3 +41,91 @@ test-suite domain-test
       SettingTest
       Check
   build-depends: base, array, text, reversihaskell:domain
+
+library usecase
+  import: common-settings
+  hs-source-dirs: src/usecase
+  exposed-modules: Reversi.UseCase
+  build-depends: base, text, reversihaskell:domain
+  ghc-options: -O2
+
+library adapter
+  import: common-settings
+  hs-source-dirs: src/adapter
+  exposed-modules:
+      Reversi.Adapter.Controller
+      Reversi.Adapter.Presenter
+      Reversi.Adapter.SettingParser
+  build-depends:
+      base
+    , aeson ^>=2.3
+    , bytestring ^>=0.12
+    , containers ^>=0.7
+    , scientific ^>=0.3
+    , text
+    , reversihaskell:domain
+    , reversihaskell:usecase
+  ghc-options: -O2
+
+library web
+  import: common-settings
+  hs-source-dirs: src/web
+  exposed-modules:
+      Reversi.Web.Assets
+      Reversi.Web.Cookies
+      Reversi.Web.Form
+      Reversi.Web.GameCookie
+      Reversi.Web.Sessions
+      Reversi.Web.Version
+  build-depends:
+      base
+    , array
+    , base16-bytestring ^>=1.0
+    , bytestring
+    , containers
+    , cryptohash-sha256 ^>=0.11
+    , deepseq ^>=1.5
+    , directory ^>=1.3
+    , entropy ^>=0.4
+    , filepath ^>=1.5
+    , http-types ^>=0.12
+    , random ^>=1.3
+    , text
+    , unix ^>=2.8
+    , wai ^>=3.2
+    , warp ^>=3.5
+    , reversihaskell:domain
+  ghc-options: -O2
+
+common tasty-suite
+  import: common-settings
+  ghc-options: -threaded -rtsopts -with-rtsopts=-N
+  build-depends:
+      base
+    , bytestring
+    , containers
+    , tasty ^>=1.5
+    , tasty-hunit ^>=0.10
+    , text
+    , reversihaskell:domain
+
+test-suite adapter-test
+  import: tasty-suite
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test/adapter
+  build-depends: reversihaskell:adapter, reversihaskell:usecase
+
+test-suite web-test
+  import: tasty-suite
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test/web
+  other-modules: WebTest
+  build-depends:
+      directory
+    , filepath
+    , http-types
+    , wai
+    , wai-extra ^>=3.1
+    , reversihaskell:web
