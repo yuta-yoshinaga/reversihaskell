@@ -14,8 +14,8 @@ import qualified Network.Socket.ByteString as SocketBytes
 import qualified Network.Wai.Handler.Warp
 import Network.HTTP.Types (methodHead, methodPost, statusCode)
 import Network.Wai (Application, defaultRequest, requestHeaders, requestMethod,
-  rawPathInfo, responseStatus, setRequestBodyChunks)
-import Network.Wai.Internal (ResponseReceived(..))
+  rawPathInfo, setRequestBodyChunks)
+import qualified Network.Wai.Test as WaiTest
 import Network.Wai.Test (SRequest(..), SResponse(..), runSession, srequest)
 import Reversi.Domain.Game (newGame)
 import Reversi.Domain.Picker (Picker(..))
@@ -35,35 +35,27 @@ tests = testGroup "router"
       statusCode (simpleStatus reply) @?= 200
       lookup "Content-Type" (simpleHeaders reply) @?= Just "application/json"
       assertBool "sets session and game cookies" (length (setCookieValues reply) == 2)
-  , testCase "oversized forms are treated as empty" $ do
+  , testCase "a body counts up to one MiB, and nothing of a longer one" $ do
       app <- freshApp
-      oversized <- send app methodPost "/FrontController" [] (LBS.fromStrict (B.replicate 1048577 120))
+      let padded size = let command = "&func=redraw"
+            in LBS.fromStrict (B.replicate (size - B.length command) 120 <> command)
+      exact <- send app methodPost "/FrontController" [] (padded 1048576)
+      assertBool "the command was read" ("[SUCCESS]" `B.isInfixOf` LBS.toStrict (simpleBody exact))
+      oversized <- send app methodPost "/FrontController" [] (padded 1048577)
       empty <- send app methodPost "/FrontController" [] LBS.empty
-      statusCode (simpleStatus oversized) @?= 200
       simpleBody oversized @?= simpleBody empty
-  , testCase "body limit includes exactly one MiB" $ do
+      assertBool "no command was read" (simpleBody exact /= simpleBody empty)
+  , testCase "a body of one-byte chunks is read in order and in time" $ do
       app <- freshApp
-      exact <- send app methodPost "/FrontController" []
-        (LBS.fromStrict (B.replicate 1048576 120))
-      oversized <- send app methodPost "/FrontController" []
-        (LBS.fromStrict (B.replicate 1048577 120))
-      empty <- send app methodPost "/FrontController" [] LBS.empty
-      simpleBody exact @?= simpleBody empty
-      simpleBody oversized @?= simpleBody empty
-  , testCase "two hundred thousand one-byte chunks finish within five seconds" $ do
-      app <- freshApp
-      chunks <- newIORef (replicate 200000 "x" ++ [""])
+      chunks <- newIORef (map B.singleton (B.unpack (B.replicate 200000 120 <> "&func=redraw")))
       let nextChunk = atomicModifyIORef' chunks $ \remaining -> case remaining of
             [] -> ([], "")
             chunk : rest -> (rest, chunk)
-          request = setRequestBodyChunks nextChunk
+          chunked = setRequestBodyChunks nextChunk
             defaultRequest { requestMethod = methodPost, rawPathInfo = "/FrontController" }
-      result <- timeout 5000000 $ do
-        status <- newEmptyMVar
-        _ <- app request (\response -> putMVar status (statusCode (responseStatus response))
-          >> pure ResponseReceived)
-        takeMVar status
-      assertBool "chunked request completes within five seconds" (result == Just 200)
+      result <- timeout 5000000 (runSession (WaiTest.request chunked) app)
+      assertBool "the command was read within five seconds" (maybe False
+        (B.isInfixOf "[SUCCESS]" . LBS.toStrict . simpleBody) result)
   , testCase "Warp rejects malformed requests with safe 4xx responses" $ do
       app <- freshApp
       Network.Wai.Handler.Warp.testWithApplicationSettings (serverSettings 0) (pure app) $

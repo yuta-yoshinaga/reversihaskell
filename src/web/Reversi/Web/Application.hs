@@ -136,15 +136,23 @@ runCommand sessions picker thinking sid saved stored form currentTime =
           pure (Just encoded)
         pure (updated, (reply, cookie))
 
+-- | Reads the body, or nothing of a body over the limit. A client can send one
+-- byte a chunk, and each chunk costs far more than its byte in a list: so they are
+-- joined to blocks on the way.
 limitedBody :: Request -> IO ByteString
-limitedBody request = collect 0 []
+limitedBody request = collect 0 [] 0 []
   where
-    collect size chunks = do
-      chunk <- getRequestBodyChunk request
-      if B.null chunk then pure (B.concat (reverse chunks))
-      else let nextSize = size + B.length chunk
-        in if nextSize > maxBody then pure B.empty
-           else collect nextSize (chunk : chunks)
+    collect :: Int -> [ByteString] -> Int -> [ByteString] -> IO ByteString
+    collect !size blocks !count chunks
+      | count >= 1024 = do
+          block <- evaluate (B.concat (reverse chunks))
+          collect size (block : blocks) 0 []
+      | otherwise = do
+          chunk <- getRequestBodyChunk request
+          let nextSize = size + B.length chunk
+          if B.null chunk then pure (B.concat (reverse (chunks ++ blocks)))
+          else if nextSize > maxBody then pure B.empty
+          else collect nextSize blocks (count + 1) (chunk : chunks)
 
 sameSite :: Request -> Bool
 sameSite request = case lookup "Sec-Fetch-Site" (requestHeaders request) of
