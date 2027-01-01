@@ -1,0 +1,45 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>yuta-yoshinaga/repo-standards",
+    "docker:pinDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "baseBranchPatterns": ["develop"],
+  "automerge": false,
+  "packageRules": [
+    {
+      "description": "Group small updates to reduce pull requests",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "groupName": "non-major updates",
+      "groupSlug": "non-major"
+    },
+    {
+      "description": "These run only on a production release, so no PR check tries them",
+      "matchDepNames": ["mathieudutour/github-tag-action", "ncipollo/release-action"],
+      "groupName": "release actions",
+      "groupSlug": "release-actions"
+    },
+    {
+      "description": "This registry gives no release dates, so waiting for an age would hold its updates forever",
+      "matchDepNames": ["gcr.io/distroless/base-debian12"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Keep all Haskell toolchain references in one update group",
+      "matchPackageNames": ["haskell"],
+      "groupName": "haskell toolchain",
+      "groupSlug": "haskell-toolchain"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/.claude/receipt-check.sh/", "/scripts/coverage.sh/"],
+      "matchStrings": ["haskell:(?<currentValue>\\d+\\.\\d+\\.\\d+-slim-bookworm)"],
+      "depNameTemplate": "haskell",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ]
+}

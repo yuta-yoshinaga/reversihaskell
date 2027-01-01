@@ -3,6 +3,11 @@
 .aws
 .cache
 .claude
+.gemini
+.github
 dist-newstyle
 test
 *.md
+render.yaml
+renovate.json
+scripts

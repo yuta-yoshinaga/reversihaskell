@@ -14,6 +14,7 @@ Use GHC 9.12.4 and cabal 3.14 or later. The system needs the libgmp and zlib dev
 - `PORT=8080 cabal run exe:server` starts the server from the repository root. `PORT` defaults to 80.
 - `cabal test all` runs `domain-test`, `adapter-test`, `web-test`, and `recorded-test`. The recorded test replays 102 recorded games and takes about 20 seconds.
 - `.claude/receipt-check.sh` builds with `-Werror` and runs all tests. Add `quick` to skip the tests.
+- `scripts/coverage.sh` runs the four test programs and requires at least 80% expression coverage. It uses GHC 9.12.4 or Docker.
 - `scripts/shared-page.sh check` checks the shared page copy.
 - `scripts/smoke-image.sh reversihaskell` checks a built Docker image.
 
@@ -31,6 +32,10 @@ The number, order, and bounds of `Picker` calls are part of the recorded behavio
 
 Changing `reversihaskell.cabal` makes Docker rebuild the dependency layer of the image. The server runtime options `-maxN4 -A2m -qg` keep it within 512 MB.
 
+## Shared hooks
+
+The files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards, at the commit in `scripts/shared-hooks.conf`. CI fails when a copy differs. Change them in repo-standards, then run `scripts/shared-hooks.sh sync <SHA>` here with a commit of its `develop`. Run `scripts/hooks-test.sh` after changing `.claude/` or `.agents/`.
+
 ## Testing
 
 Run the relevant Cabal test suite after changing its code. The full suite command is `cabal test all`; `recorded-test` replays the 102 recorded games. Test expression coverage must stay at least 80%.
@@ -41,3 +46,15 @@ Run the relevant Cabal test suite after changing its code. The full suite comman
 - Keep dependencies flowing from `web` and `adapter` through `usecase` to `domain`.
 - Keep the shared page copy in sync with its recorded version; make page changes in the shared page source and use the provided check script here.
 - Keep server work that depends on a game's state inside the game's `MVar` and the search semaphore.
+
+## Git workflow
+
+`develop` is the default branch and the target for pull requests. A push to `master` deploys production and creates a GitHub Release. Pushes, pull requests, and merges require an explicit instruction in the current session.
+
+The Verify Deploy workflow checks production after pushes to `master` and daily. Render deploys `master` using the root Dockerfile. The service is `reversihaskell`, its health check is `/`, and its Build Filter is `Dockerfile, .dockerignore, reversihaskell.cabal, cabal.project, cabal.project.freeze, src/**, app/**, public/**`. Render reads `render.yaml` from `develop`. When adding a file used by the image, add it to this list and to Render's Build Filter. When changing Render's Build Filter, update `scripts/verify-deploy.sh` to keep its site file list in sync.
+
+`/version` returns the commit that is running.
+
+## Commit message format
+
+Use Conventional Commits: `<type>[optional scope]: <description>`. Use a short, lowercase, imperative description without a period. Common types are `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `ci`, and `chore`.
