@@ -4,7 +4,8 @@ module Reversi.Web.Application (application, applicationWith) where
 import Control.Concurrent (MVar, QSem, getNumCapabilities, newMVar, newQSem, signalQSem,
   waitQSem)
 import Control.Concurrent.MVar (modifyMVar)
-import Control.Exception (SomeException, bracket_, evaluate, try)
+import Control.Exception (SomeAsyncException, SomeException, bracket_, displayException,
+  evaluate, fromException, throwIO, try)
 import qualified Data.ByteString as B
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Lazy as LBS
@@ -27,6 +28,9 @@ import Reversi.Web.Sessions (Sessions, Time, find, insert, newSessions, now, sto
 import Reversi.Web.Version (serveVersion)
 import System.IO (hPutStrLn, stderr)
 
+maxBody :: Int
+maxBody = 1048576
+
 -- | Loads public files and creates a fresh bounded session store.
 application :: FilePath -> Maybe ByteString -> Picker IO -> IO Application
 application root revision picker = do
@@ -46,9 +50,13 @@ route :: Assets -> Sessions (MVar Game) -> Maybe ByteString -> Picker IO -> QSem
   -> Application
 route assets sessions revision picker thinking request respond = do
   result <- try (dispatch assets sessions revision picker thinking request)
-  let response = case result of
-        Left exception -> unsafeResponse exception
-        Right value -> value
+  response <- case result of
+        Left exception -> case fromException exception of
+          Just asyncException -> throwIO (asyncException :: SomeAsyncException)
+          Nothing -> do
+            logException exception
+            pure (unsafeResponse exception)
+        Right value -> pure value
   respond (secure response)
 
 dispatch :: Assets -> Sessions (MVar Game) -> Maybe ByteString -> Picker IO -> QSem
@@ -67,7 +75,8 @@ frontController :: Sessions (MVar Game) -> Picker IO -> QSem -> Request -> IO Re
 frontController sessions picker thinking request
   | not (sameSite request) = pure (responseLBS status403 [] LBS.empty)
   | otherwise = do
-      let cookies = parseCookies (maybe [] pure (lookup "Cookie" (requestHeaders request)))
+      let cookies = parseCookies (map snd (filter ((== "Cookie") . fst)
+            (requestHeaders request)))
           sid = M.lookup "cookie-name" cookies
           saved = M.lookup "reversi-game" cookies
           isSecure = lookup "X-Forwarded-Proto" (requestHeaders request) == Just "https"
@@ -77,9 +86,11 @@ frontController sessions picker thinking request
       stored <- maybe (pure Nothing) (\key -> find sessions key currentTime) sid
       outcome <- try (runCommand sessions picker thinking sid saved stored form currentTime)
       case outcome of
-        Left (_ :: SomeException) -> do
-          hPutStrLn stderr "server: request failed while executing game command"
-          pure (responseLBS status500 [] LBS.empty)
+        Left (exception :: SomeException) -> case fromException exception of
+          Just asyncException -> throwIO (asyncException :: SomeAsyncException)
+          Nothing -> do
+            logException exception
+            pure (responseLBS status500 [] LBS.empty)
         Right (reply, sessionKey, gameCookie) -> do
           let code = case replyStatus reply of
                 Ok -> status200
@@ -96,45 +107,44 @@ runCommand :: Sessions (MVar Game) -> Picker IO -> QSem -> Maybe ByteString -> M
   -> IO (Reply, Maybe ByteString, Maybe ByteString)
 runCommand sessions picker thinking sid saved stored form currentTime = case stored of
   Just gameVar -> do
-    (reply, gameCookie) <- withGame gameVar False
+    (reply, gameCookie) <- modifyAndPlay gameVar False
     case replyStatus reply of
       Conflict -> pure (reply, Nothing, Nothing)
-      _ -> pure (reply, sid, gameCookie)
+      _ -> do
+        case sid of
+          Just existing -> store sessions existing gameVar currentTime
+          Nothing -> pure ()
+        pure (reply, sid, gameCookie)
   Nothing -> do
     let restored = saved >>= eitherToMaybe . decodeGame
     game <- maybe (newGame picker) pure restored
     gameVar <- newMVar game
-    (reply, gameCookie) <- withGame gameVar (isJust sid && not (isJust restored))
+    (reply, gameCookie) <- modifyAndPlay gameVar (isJust sid && not (isJust restored))
     case replyStatus reply of
       Conflict -> pure (reply, Nothing, Nothing)
       _ -> do
-        key <- maybe (insert sessions gameVar currentTime) (\existing -> do
-          store sessions existing gameVar currentTime
-          pure existing) sid
+        key <- insert sessions gameVar currentTime
         pure (reply, Just key, gameCookie)
   where
-    withGame gameVar lost = do
-      (reply, next, cookie) <- modifyAndPlay gameVar lost
-      _ <- evaluate (B.length (encodeGame next))
-      pure (reply, cookie)
-    modifyAndPlay gameVar lost = do
-      (reply, next) <- modifyMVar gameVar $ \game -> bracket_ (waitQSem thinking)
-        (signalQSem thinking) $ do
-          (answer, updated) <- execute picker form lost game
-          _ <- evaluate (LBS.length (replyBody answer))
-          _ <- evaluate (B.length (encodeGame updated))
-          pure (updated, (answer, updated))
-      pure (reply, next, if ended next then Nothing else Just (encodeGame next))
+    modifyAndPlay gameVar lost = modifyMVar gameVar $ \game ->
+      bracket_ (waitQSem thinking) (signalQSem thinking) $ do
+        (reply, updated) <- execute picker form lost game
+        _ <- evaluate (LBS.length (replyBody reply))
+        _ <- evaluate updated
+        cookie <- if ended updated then pure Nothing else do
+          encoded <- evaluate (encodeGame updated)
+          pure (Just encoded)
+        pure (updated, (reply, cookie))
 
 limitedBody :: Request -> IO ByteString
 limitedBody request = go B.empty
   where
     go accumulated
-      | B.length accumulated > 1048576 = pure B.empty
+      | B.length accumulated > maxBody = pure B.empty
       | otherwise = do
           chunk <- getRequestBodyChunk request
           if B.null chunk then pure accumulated
-          else if B.length accumulated + B.length chunk > 1048576 then pure B.empty
+          else if B.length accumulated + B.length chunk > maxBody then pure B.empty
           else go (accumulated <> chunk)
 
 sameSite :: Request -> Bool
@@ -159,6 +169,9 @@ secure = mapResponseHeaders (\headers -> headers ++
 
 unsafeResponse :: SomeException -> Response
 unsafeResponse exception = exception `seq` responseLBS status500 [] LBS.empty
+
+logException :: SomeException -> IO ()
+logException exception = hPutStrLn stderr ("server: " ++ displayException exception)
 
 addCookies :: Response -> [ByteString] -> Response
 addCookies response cookies = mapResponseHeaders (\headers ->
