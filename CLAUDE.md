@@ -1,0 +1,43 @@
+# ReversiHaskell
+
+## Overview
+
+ReversiHaskell serves a browser Reversi game. The Haskell server applies the game rules, chooses CPU moves, and returns drawing events to the shared page.
+
+## Requirements
+
+Use GHC 9.12.4 and cabal 3.14 or later. The system needs the libgmp and zlib development files.
+
+## Commands
+
+- `cabal update` updates the package index.
+- `PORT=8080 cabal run exe:server` starts the server from the repository root. `PORT` defaults to 80.
+- `cabal test all` runs `domain-test`, `adapter-test`, `web-test`, and `recorded-test`. The recorded test replays 102 recorded games and takes about 20 seconds.
+- `.claude/receipt-check.sh` builds with `-Werror` and runs all tests. Add `quick` to skip the tests.
+- `scripts/shared-page.sh check` checks the shared page copy.
+- `scripts/smoke-image.sh reversihaskell` checks a built Docker image.
+
+## Architecture
+
+`src/domain/` contains the board, rules, CPU, and game state. `src/usecase/` runs game operations. `src/adapter/` translates requests and builds replies. `src/web/` serves HTTP routes, assets, sessions, and cookies. `app/` starts the server; the HTTP listener is in `src/web/`. These are libraries within one Cabal package, and the package dependencies enforce the direction between layers.
+
+The session store is in memory. After a restart, a game can be restored from the browser's game cookie. The store expires sessions after 24 hours and holds at most 10,000 entries.
+
+A `ByteString` character literal keeps only the low 8 bits of each character. Encode Japanese text with `Data.Text.Encoding.encodeUtf8`.
+
+Replies, cookies, and a new game must be evaluated while the game's `MVar` and the CPU-search semaphore are held. Otherwise Haskell laziness can move the CPU search into Warp after the locks have been released.
+
+The number, order, and bounds of `Picker` calls are part of the recorded behavior contract. Preserve them when changing game or CPU logic.
+
+Changing `reversihaskell.cabal` makes Docker rebuild the dependency layer of the image. The server runtime options `-maxN4 -A2m -qg` keep it within 512 MB.
+
+## Testing
+
+Run the relevant Cabal test suite after changing its code. The full suite command is `cabal test all`; `recorded-test` replays the 102 recorded games. Test expression coverage must stay at least 80%.
+
+## Core principles
+
+- Preserve the recorded behavior, including `Picker` calls and byte-for-byte replies and cookies.
+- Keep dependencies flowing from `web` and `adapter` through `usecase` to `domain`.
+- Keep the shared page copy in sync with its recorded version; make page changes in the shared page source and use the provided check script here.
+- Keep server work that depends on a game's state inside the game's `MVar` and the search semaphore.

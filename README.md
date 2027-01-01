@@ -21,14 +21,14 @@
 
 ### Haskell で動かす
 
-GHC 9.12.4 と cabal 3.16 が必要です。libgmp と zlib の開発用ファイルも必要です。リポジトリの直下で実行します。
+GHC 9.12.4 と cabal 3.14 以降が必要です。libgmp と zlib の開発用ファイルも必要です。リポジトリの直下で実行します。
 
 ```sh
 cabal update
 PORT=8080 cabal run exe:server
 ```
 
-<http://localhost:8080/> を開きます。`public/` を読み込むため、リポジトリの直下で実行してください。 `PORT` を省略すると 80 番ポートを使います。
+<http://localhost:8080/> を開きます。`PORT` を省略すると 80 番ポートを使います。
 
 ### Docker で動かす
 
@@ -45,7 +45,7 @@ docker run --rm -p 8080:8080 reversihaskell
 
 | 場所 | 役割 |
 |---|---|
-| `app/` | 起動処理と HTTP サーバーの待ち受け |
+| `app/` | サーバーの起動処理 |
 | `src/domain/` | リバーシのルール、CPU、対局の状態 |
 | `src/usecase/` | 対局操作のユースケース |
 | `src/adapter/` | リクエストの解釈と応答の組み立て |
@@ -74,7 +74,7 @@ docker run --rm -p 8080:8080 reversihaskell
 
 同じリバーシを、ほかの言語でも作っています。
 
-[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Swift](https://github.com/yuta-yoshinaga/reversiswift) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig)
+[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Swift](https://github.com/yuta-yoshinaga/reversiswift) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig) ／ [Kotlin](https://github.com/yuta-yoshinaga/reversikotlin)
 
 どの版も、共通の画面を使っています。
 
