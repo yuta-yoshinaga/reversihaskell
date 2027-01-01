@@ -46,6 +46,7 @@ undo presenter = present presenter . Game.undo
 play :: Monad m => Presenter r -> Picker m -> Int -> Int -> Game -> m (r, Game)
 play presenter picker row column game = present presenter <$> Game.play picker row column game
 
+-- | Provides the present operation.
 present :: Presenter r -> Game -> (r, Game)
 present presenter game = (output presenter events, cleared)
   where

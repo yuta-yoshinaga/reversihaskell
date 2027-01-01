@@ -27,6 +27,7 @@ bestMoves board color budget = runST (searchBest board color budget)
 
 data Square = Square !Int !Int !Int
 
+-- | Provides the searchBest operation.
 searchBest :: Board -> Color -> Int -> ST s [Int]
 searchBest board color budget = do
   let size = boardSize board
@@ -52,9 +53,11 @@ searchBest board color budget = do
   bestLoop cellsArray squareArray flips flipTop state moveArray width (size * size)
     color 0 [0 .. count - 1] []
 
+-- | Provides the squareValue operation.
 squareValue :: Square -> Int
 squareValue (Square _ value _) = value
 
+-- | Provides the makeSquare operation.
 makeSquare :: Int -> Int -> Int -> Int -> Square
 makeSquare width size y x = Square at value corner
   where
@@ -75,9 +78,11 @@ makeSquare width size y x = Square at value corner
           | near == 1 = -2
           | otherwise = 1
 
+-- | Provides the pointAt operation.
 pointAt :: Int -> Point -> Int
 pointAt width (Point y x) = (y + 1) * width + x + 1
 
+-- | Provides the bestLoop operation.
 bestLoop :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> Int -> Int -> Color -> Int -> [Int] -> [Int] -> ST s [Int]
@@ -93,6 +98,7 @@ bestLoop board squares flips top state moves width squareCount color depth order
           else bestLoop board squares flips top state moves width squareCount color
             (depth + 1) (best ++ filter (`notElem` best) order) best
 
+-- | Provides the countEmpty operation.
 countEmpty :: STUArray s Int Int -> STUArray s Int Int -> Int -> Int -> ST s Int
 countEmpty board squares count ix
   | ix >= count = pure 0
@@ -102,6 +108,7 @@ countEmpty board squares count ix
       rest <- countEmpty board squares count (ix + 1)
       pure (rest + if cell == 0 then 1 else 0)
 
+-- | Provides the scoreOrder operation.
 scoreOrder :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> Int -> Int -> Color -> Int -> [Int] -> ST s ([Int], Bool)
@@ -124,6 +131,7 @@ scoreOrder board squares flips top state moves width squareCount color depth ord
             nextBest = if score > value then [ix] else if score == value then best ++ [ix] else best
         in go rest nextValue nextBest
 
+-- | Provides the searchNode operation.
 searchNode :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> STUArray s Int Int -> STUArray s Int Int -> Int -> Int -> Color -> Int -> Int -> Int
   -> ST s Int
@@ -158,6 +166,7 @@ searchNode board squares flips top state width squareCount color depth alpha bet
         (opponent color) depth (negate beta) (negate alpha)
       else stones board squares squareCount color >>= pure . (* 100000)
 
+-- | Provides the estimate operation.
 estimate :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int
   -> Int -> Int -> Color -> ST s Int
 estimate board squares state width count color = do
@@ -185,6 +194,7 @@ estimate board squares state width count color = do
                 next = if cell == ownColor then value + adjusted else value - adjusted
             estimateLoop (ix + 1) next own other
 
+-- | Provides the spend operation.
 spend :: STUArray s Int Int -> Int -> ST s ()
 spend state amount = do
   budget <- unsafeRead state 0
@@ -192,6 +202,7 @@ spend state amount = do
   unsafeWrite state 0 next
   when (next < 0) (unsafeWrite state 1 1)
 
+-- | Provides the canMove operation.
 canMove :: STUArray s Int Int -> STUArray s Int Int -> Int -> Int -> Color -> ST s Bool
 canMove board squares width count color = loop 0
   where
@@ -204,6 +215,7 @@ canMove board squares width count color = loop 0
         if yes then pure True else loop (ix + 1)
       else loop (ix + 1)
 
+-- | Provides the stones operation.
 stones :: STUArray s Int Int -> STUArray s Int Int -> Int -> Color -> ST s Int
 stones board squares count color = loop 0 0
   where
@@ -214,6 +226,7 @@ stones board squares count color = loop 0 0
       cell <- unsafeRead board at
       loop (ix + 1) (value + if cell == mine then 1 else if cell == 0 then 0 else -1)
 
+-- | Provides the legalAt operation.
 legalAt :: STUArray s Int Int -> Int -> Int -> Int -> ST s Bool
 legalAt board at width color = go [1, -1, width, -width, width + 1, width - 1,
   -width + 1, -width - 1]
@@ -230,6 +243,7 @@ legalAt board at width color = go [1, -1, width, -width, width + 1, width - 1,
       where
         goRest = go steps
 
+-- | Provides the playAt operation.
 playAt :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int -> Int
   -> Int -> Color -> ST s Bool
 playAt board flips top width at color = do
@@ -257,6 +271,7 @@ playAt board flips top width at color = do
           unsafeWrite top 0 (pointer + 1)
           flipRay (ix + step) step end
 
+-- | Provides the undoAt operation.
 undoAt :: STUArray s Int Int -> STUArray s Int Int -> STUArray s Int Int -> Int -> Color
   -> Int -> ST s ()
 undoAt board flips top at color mark = do
@@ -269,6 +284,7 @@ undoAt board flips top at color mark = do
   where
     other = colorCode (opponent color)
 
+-- | Provides the colorCode operation.
 colorCode :: Color -> Int
 colorCode Black = 1
 colorCode White = 2

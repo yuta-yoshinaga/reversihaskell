@@ -20,6 +20,7 @@ parseForm input = foldl add M.empty (filter (not . B.null) (B.split 38 input))
           name = decode key
       in M.insertWith (\_ old -> old) name (decode value) values
 
+-- | Provides the decode operation.
 decode :: ByteString -> Text
 decode input = TE.decodeUtf8With TEE.lenientDecode output
   where

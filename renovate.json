@@ -26,10 +26,11 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Keep all Haskell toolchain references in one update group",
+      "description": "A new GHC also needs a new cabal.project.freeze, made by hand, so its PR waits for approval",
       "matchPackageNames": ["haskell"],
       "groupName": "haskell toolchain",
-      "groupSlug": "haskell-toolchain"
+      "groupSlug": "haskell-toolchain",
+      "dependencyDashboardApproval": true
     }
   ],
   "customManagers": [
