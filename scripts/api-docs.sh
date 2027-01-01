@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Build Haddock pages for every public library and verify their documentation.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+image=haskell:9.12.4-slim-bookworm
+version=${image#haskell:}
+version=${version%%-*}
+ghc_ok=false
+if command -v ghc >/dev/null 2>&1 && command -v cabal >/dev/null 2>&1; then
+  [[ $(ghc --numeric-version) == "$version" ]] && ghc_ok=true
+fi
+if [[ $ghc_ok != true && -z ${IN_HASKELL_IMAGE:-} ]]; then
+  mkdir -p .cache/cabal-docs-docker
+  exec docker run --rm --init --user "$(id -u):$(id -g)" \
+    -e IN_HASKELL_IMAGE=1 -e HOME=/tmp -e CABAL_DIR=/src/.cache/cabal-docs-docker \
+    -v "$PWD:/src" -w /src "$image" scripts/api-docs.sh "$@"
+fi
+if [[ -n ${IN_HASKELL_IMAGE:-} && ! -f $CABAL_DIR/packages/hackage.haskell.org/01-index.tar ]]; then
+  cabal user-config init --force
+  sed -i 's|url: http://hackage|url: https://hackage|; s|-- secure: True|secure: True|' "$CABAL_DIR/config"
+  cabal update
+fi
+
+rm -rf _site
+mkdir -p _site
+libs=(domain usecase adapter web)
+for lib in "${libs[@]}"; do
+  cabal haddock "reversihaskell:lib:$lib" --haddock-options="--fail-on-warning --odir=_site/$lib"
+  [[ -s _site/$lib/index.html ]] || { echo "Haddock did not create _site/$lib/index.html" >&2; exit 1; }
+done
+{
+  echo '<!doctype html>'
+  echo '<html lang="en"><head><meta charset="utf-8"><title>ReversiHaskell API</title></head><body>'
+  echo '<h1>ReversiHaskell API</h1><ul>'
+  for lib in "${libs[@]}"; do echo "<li><a href=\"$lib/index.html\">$lib</a></li>"; done
+  echo '</ul></body></html>'
+} > _site/index.html
+chmod -R a+rX _site

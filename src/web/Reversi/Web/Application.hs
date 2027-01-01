@@ -30,6 +30,7 @@ import Reversi.Web.Version (serveVersion)
 import Network.Wai.Handler.Warp (InvalidRequest)
 import System.IO (hPutStrLn, stderr)
 
+-- | Provides the maxBody operation.
 maxBody :: Int
 maxBody = 1048576
 
@@ -48,6 +49,7 @@ applicationWith sessions root revision picker = do
   thinking <- newQSem (max 1 capabilities)
   pure (route assets sessions revision picker thinking)
 
+-- | Dispatches a request to the matching application handler.
 route :: Assets -> Sessions (MVar Game) -> Maybe ByteString -> Picker IO -> QSem
   -> Application
 route assets sessions revision picker thinking request respond = do
@@ -63,6 +65,7 @@ route assets sessions revision picker thinking request respond = do
         Right value -> pure value
   respond (secure response)
 
+-- | Selects the route for an incoming request.
 dispatch :: Assets -> Sessions (MVar Game) -> Maybe ByteString -> Picker IO -> QSem
   -> Request -> IO Response
 dispatch assets sessions revision picker thinking request
@@ -75,6 +78,7 @@ dispatch assets sessions revision picker thinking request
         else serveVersion revision request
   | otherwise = pure (serveAsset assets request)
 
+-- | Handles a page command and its game session.
 frontController :: Sessions (MVar Game) -> Picker IO -> QSem -> Request -> IO Response
 frontController sessions picker thinking request
   | not (sameSite request) = pure (responseLBS status403 [] LBS.empty)
@@ -99,6 +103,7 @@ frontController sessions picker thinking request
         Nothing -> base
         Just key -> addCookies base (setCookies isSecure key gameCookie)
 
+-- | Provides the runCommand operation.
 runCommand :: Sessions (MVar Game) -> Picker IO -> QSem -> Maybe ByteString -> Maybe ByteString
   -> Maybe (MVar Game) -> M.Map T.Text T.Text -> Time
   -> IO (Reply, Maybe ByteString, Maybe ByteString)
@@ -136,8 +141,8 @@ runCommand sessions picker thinking sid saved stored form currentTime =
           pure (Just encoded)
         pure (updated, (reply, cookie))
 
--- | Reads the body, or nothing of a body over the limit. A client can send one
--- byte a chunk, and each chunk costs far more than its byte in a list: so they are
+-- | Reads a request body within the configured size limit. A client can send one
+-- byte a chunk, and each chunk costs far more than its byte in a list, so they are
 -- joined to blocks on the way.
 limitedBody :: Request -> IO ByteString
 limitedBody request = collect 0 [] 0 []
@@ -154,6 +159,7 @@ limitedBody request = collect 0 [] 0 []
           else if nextSize > maxBody then pure B.empty
           else collect nextSize blocks (count + 1) (chunk : chunks)
 
+-- | Checks whether a request came from the same site.
 sameSite :: Request -> Bool
 sameSite request = case lookup "Sec-Fetch-Site" (requestHeaders request) of
   Just site -> site == "same-origin" || site == "none"
@@ -170,19 +176,24 @@ sameSite request = case lookup "Sec-Fetch-Site" (requestHeaders request) of
     lowerAscii byte | byte >= 65 && byte <= 90 = byte + 32
                     | otherwise = byte
 
+-- | Adds security headers to a response.
 secure :: Response -> Response
 secure = mapResponseHeaders (\headers -> headers ++
   [("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin")])
 
+-- | Builds a generic server error response.
 unsafeResponse :: SomeException -> Response
 unsafeResponse exception = exception `seq` responseLBS status500 [] LBS.empty
 
+-- | Writes a server exception to standard error.
 logException :: SomeException -> IO ()
 logException exception = hPutStrLn stderr ("server: " ++ displayException exception)
 
+-- | Adds response cookies as headers.
 addCookies :: Response -> [ByteString] -> Response
 addCookies response cookies = mapResponseHeaders (\headers ->
   headers ++ map ((,) "Set-Cookie") cookies) response
 
+-- | Provides the eitherToMaybe operation.
 eitherToMaybe :: Either a b -> Maybe b
 eitherToMaybe = either (const Nothing) Just

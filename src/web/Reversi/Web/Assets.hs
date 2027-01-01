@@ -68,11 +68,13 @@ serveAsset (Assets assets) request
     key = if decoded == "/" then "/index.html" else decoded
     missing = responseLBS status404 [(hCacheControl, "no-cache")] L.empty
 
+-- | Provides the assetHeaders operation.
 assetHeaders :: ByteString -> ByteString -> ByteString -> [(HeaderName, ByteString)]
 assetHeaders tag mime body =
   [(hCacheControl, "no-cache"), (hETag, tag), (hContentType, mime),
    (hContentLength, decimal (B.length body))]
 
+-- | Provides the matches operation.
 matches :: ByteString -> [ByteString] -> Bool
 matches tag = any (\candidate -> let item = trim candidate
   in item == "*" || stripWeak item == tag)
@@ -80,6 +82,7 @@ matches tag = any (\candidate -> let item = trim candidate
     stripWeak value = if "W/" `B.isPrefixOf` value then B.drop 2 value else value
     trim = B.dropWhile (== 32) . B.dropWhileEnd (== 32)
 
+-- | Provides the contentType operation.
 contentType :: String -> ByteString
 contentType ext = case ext of
   ".html" -> "text/html; charset=utf-8"
@@ -97,5 +100,6 @@ contentType ext = case ext of
   ".eot" -> "application/vnd.ms-fontobject"
   _ -> "application/octet-stream"
 
+-- | Provides the decimal operation.
 decimal :: Int -> ByteString
 decimal = B.pack . map (fromIntegral . fromEnum) . show
