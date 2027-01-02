@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: changes
-        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
       - if: steps.changes.outputs.product != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: changes
-        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
       - if: steps.changes.outputs.product != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: changes
-        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
       - if: steps.changes.outputs.product != 'false'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # The layers with the compiled packages are kept, because they take five minutes. Only develop saves them.
@@ -124,7 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: changes
-        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
       - if: steps.changes.outputs.product != 'false'
         name: Read shared page tag
         id: page
