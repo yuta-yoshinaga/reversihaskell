@@ -63,6 +63,8 @@ docker run --rm -p 8080:8080 reversihaskell
 
 `test/golden/` には Go 版との照合用データがあります。乱数を固定して記録した 102 局、8,092 手順の応答と Cookie を、バイト単位で照合します。
 
+コードの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversihaskell/) で読めます。`develop` にマージするたびに更新されます。
+
 ### Go 版との違い
 
 - セッションの保存先はファイルではなくメモリです
@@ -75,7 +77,7 @@ docker run --rm -p 8080:8080 reversihaskell
 - `/` が受け付けるのは GET と HEAD だけです
 - 進まない接続は 180 秒後に閉じます。停止時は最長 5 秒待ちます
 
-## ほかの言語の版
+## ほかの版
 
 同じリバーシを、ほかの言語でも作っています。
 
@@ -103,6 +105,11 @@ PC に入れて遊ぶアプリもあります。
 | `scripts/hooks-test.sh` | 共有フックの試験 |
 | `scripts/shared-page.sh check` | 共通画面の複製を確認 |
 | `scripts/smoke-image.sh reversihaskell` | Docker イメージを確認 |
+| `scripts/api-docs.sh` | API ドキュメントを `_site/` に作成 |
+
+ほかのコマンドと開発の決まりは [CLAUDE.md](CLAUDE.md) にあります。変更は `develop` 向けの Pull Request で送ってください。
+
+`master` にマージすると[本番環境](https://reversihaskell.onrender.com/)に反映され、[Release](https://github.com/yuta-yoshinaga/reversihaskell/releases) も作られます。
 
 ## ライセンス
 
