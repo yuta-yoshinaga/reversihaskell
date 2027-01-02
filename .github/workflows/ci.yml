@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  # develop must finish: only there, every test runs for every change.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   hook-tests:
@@ -32,17 +33,24 @@ jobs:
       CABAL_DIR: ${{ github.workspace }}/.cache/cabal
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/cabal
           key: cabal-tests-${{ runner.os }}-${{ hashFiles('cabal.project.freeze', 'reversihaskell.cabal') }}
           restore-keys: cabal-tests-${{ runner.os }}-
-      - run: cabal update
-      - run: .claude/receipt-check.sh
-      - name: Locate server binary
+      - if: steps.changes.outputs.product != 'false'
+        run: cabal update
+      - if: steps.changes.outputs.product != 'false'
+        run: .claude/receipt-check.sh
+      - if: steps.changes.outputs.product != 'false'
+        name: Locate server binary
         id: server
         run: echo "path=$(cabal list-bin exe:server --builddir=dist-newstyle/check --ghc-options=-Werror)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reversihaskell-server
           path: ${{ steps.server.outputs.path }}
@@ -57,13 +65,18 @@ jobs:
       CABAL_DIR: ${{ github.workspace }}/.cache/cabal
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/cabal
           key: cabal-coverage-${{ runner.os }}-${{ hashFiles('cabal.project.freeze', 'reversihaskell.cabal') }}
           restore-keys: cabal-coverage-${{ runner.os }}-
-      - run: cabal update
-      - run: scripts/coverage.sh
+      - if: steps.changes.outputs.product != 'false'
+        run: cabal update
+      - if: steps.changes.outputs.product != 'false'
+        run: scripts/coverage.sh
 
   docker-image:
     name: Docker Image
@@ -71,8 +84,21 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t reversihaskell .
-      - run: scripts/smoke-image.sh reversihaskell
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+      - if: steps.changes.outputs.product != 'false'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The layers with the compiled packages are kept, because they take five minutes. Only develop saves them.
+      - if: steps.changes.outputs.product != 'false'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: reversihaskell
+          cache-from: type=gha
+          cache-to: ${{ github.ref == 'refs/heads/develop' && 'type=gha,mode=max' || '' }}
+      - if: steps.changes.outputs.product != 'false'
+        run: scripts/smoke-image.sh reversihaskell
 
   shared-page:
     name: Shared Page
@@ -97,28 +123,37 @@ jobs:
         working-directory: reversigo/e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Read shared page tag
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@0b21c2d45432bd96381460c248197052979980e0
+      - if: steps.changes.outputs.product != 'false'
+        name: Read shared page tag
         id: page
         run: echo "tag=$(cat scripts/shared-page.version)" >> "$GITHUB_OUTPUT"
         working-directory: .
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yuta-yoshinaga/reversigo
           ref: ${{ steps.page.outputs.tag }}
           path: reversigo
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reversihaskell-server
           path: reversigo/e2e/.bin
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - run: npm ci
-      - uses: yuta-yoshinaga/repo-standards/.github/actions/playwright@a54cb3cb08a1a3000c5a5c30e264f92ff90b4acc
+      - if: steps.changes.outputs.product != 'false'
+        run: npm ci
+      - if: steps.changes.outputs.product != 'false'
+        uses: yuta-yoshinaga/repo-standards/.github/actions/playwright@a54cb3cb08a1a3000c5a5c30e264f92ff90b4acc
         with:
           browser: ${{ matrix.browser }}
           directory: reversigo/e2e
-      - name: Prepare the Haskell server
+      - if: steps.changes.outputs.product != 'false'
+        name: Prepare the Haskell server
         run: |
           chmod +x .bin/server
           # The setup of reversigo builds its Go server over ours.
@@ -129,11 +164,13 @@ jobs:
             sudo apt-get install -y libgmp10
           fi
       # Test our own page: without these, the tests open the page of reversigo.
-      - run: npm test -- --project=${{ matrix.browser }} --shard=${{ matrix.part }}/2
+      - if: steps.changes.outputs.product != 'false'
+        run: npm test -- --project=${{ matrix.browser }} --shard=${{ matrix.part }}/2
         env:
           PAGE_ROOT: ${{ github.workspace }}
           PAGE_STORAGE: haskell
-      - name: Check that the tests ran our server
+      - if: steps.changes.outputs.product != 'false'
+        name: Check that the tests ran our server
         run: cmp .bin/server "$RUNNER_TEMP/server"
 
   # The required check. It must run and fail when a part failed or was cancelled: a skipped check counts as passed.
