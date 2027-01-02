@@ -120,6 +120,10 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y libgmp10
           fi
+      # Test our own page: without these, the tests open the page of reversigo.
       - run: npm test
+        env:
+          PAGE_ROOT: ${{ github.workspace }}
+          PAGE_STORAGE: haskell
       - name: Check that the tests ran our server
         run: cmp .bin/server "$RUNNER_TEMP/server"
